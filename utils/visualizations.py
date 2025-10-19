@@ -265,3 +265,72 @@ class OptionsVisualizer:
         )
         
         return fig
+    
+    def create_strategy_pnl_chart(self, strategy_results, strategy_name, current_price):
+        """Create P/L chart for options strategy"""
+        if not strategy_results or 'price_range' not in strategy_results:
+            return go.Figure().add_annotation(text="No strategy data available",
+                                            xref="paper", yref="paper", x=0.5, y=0.5)
+        
+        fig = go.Figure()
+        
+        # Add P/L line
+        fig.add_trace(
+            go.Scatter(
+                x=strategy_results['price_range'],
+                y=strategy_results['pnl'],
+                mode='lines',
+                name=strategy_name,
+                line=dict(color=self.colors['primary'], width=3),
+                fill='tozeroy',
+                fillcolor='rgba(31, 119, 180, 0.2)'
+            )
+        )
+        
+        # Add zero line
+        fig.add_hline(y=0, line_dash="dash", line_color="gray", 
+                     annotation_text="Break-even")
+        
+        # Add current price line
+        fig.add_vline(x=current_price, line_dash="dot", line_color="blue",
+                     annotation_text=f"Current: ${current_price:.2f}")
+        
+        # Add breakeven points if they exist
+        if strategy_results['breakeven']:
+            breakevens = strategy_results['breakeven']
+            if not isinstance(breakevens, list):
+                breakevens = [breakevens]
+            for be in breakevens:
+                if be is not None:
+                    fig.add_vline(x=be, line_dash="dot", line_color="green",
+                                 annotation_text=f"BE: ${be:.2f}")
+        
+        # Add profit/loss zones
+        max_profit = strategy_results['max_profit']
+        max_loss = strategy_results['max_loss']
+        
+        profit_text = f"${max_profit:.2f}" if max_profit != float('inf') else "Unlimited"
+        loss_text = f"${max_loss:.2f}" if max_loss != float('-inf') else "Unlimited"
+        
+        fig.update_layout(
+            title=f'{strategy_name} - Profit/Loss at Expiration',
+            xaxis_title='Stock Price at Expiration ($)',
+            yaxis_title='Profit/Loss ($)',
+            height=500,
+            showlegend=True,
+            hovermode='x unified',
+            annotations=[
+                dict(
+                    x=0.02, y=0.98,
+                    xref='paper', yref='paper',
+                    text=f'Max Profit: {profit_text}<br>Max Loss: {loss_text}<br>Cost: ${strategy_results["cost"]:.2f}',
+                    showarrow=False,
+                    bgcolor='rgba(255, 255, 255, 0.8)',
+                    bordercolor='gray',
+                    borderwidth=1,
+                    font=dict(size=10)
+                )
+            ]
+        )
+        
+        return fig

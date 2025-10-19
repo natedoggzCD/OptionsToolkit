@@ -4,10 +4,13 @@ version = "0.1.0"
 description = "Add your description here"
 requires-python = ">=3.11"
 dependencies = [
+    "kaleido>=1.1.0",
     "numpy>=2.3.4",
     "openai>=2.5.0",
     "pandas>=2.3.3",
     "plotly>=6.3.1",
+    "psycopg2-binary>=2.9.11",
+    "reportlab>=4.4.4",
     "scipy>=1.16.2",
     "streamlit>=1.50.0",
     "yfinance>=0.2.66",
