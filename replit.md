@@ -2,15 +2,15 @@
 
 ## Overview
 
-This is a beginner-friendly stock and options analysis platform built with Streamlit that provides real-time financial data analysis, simple option trade recommendations, and AI-powered market insights. The application fetches stock market data using the yfinance API, performs quantitative analysis on options contracts including Greeks calculations, and leverages GPT-4o to generate beginner-friendly trade recommendations focused on basic calls and puts. Users can analyze individual stocks, maintain a watchlist with cached reports to avoid re-running analysis, compare multiple securities, explore advanced options strategies, and export detailed analysis reports as PDFs.
+This is a stock and options analysis platform built with Streamlit that provides real-time financial data analysis and AI-powered professional equity research reports. The application fetches stock market data using the yfinance API, performs quantitative analysis on options contracts including Greeks calculations, and leverages GPT-4o to generate institutional-quality research reports with structured sections, tables, and actionable recommendations. Users can analyze individual stocks, maintain a watchlist with cached reports to avoid re-running analysis, explore advanced options strategies for educational purposes, view 14-day price history for specific option contracts, and export detailed analysis reports as PDFs.
 
-**Key Focus:** Beginner-friendly interface with simple option trade recommendations. Trade ideas focus on basic put/call purchases suitable for accounts without advanced options trading permissions.
+**Key Focus:** Professional equity research format with structured analysis sections, comprehensive risk assessment, and clear Buy/Hold/Avoid recommendations based on fundamental, technical, and options data.
 
 ## User Preferences
 
 Preferred communication style: Simple, everyday language.
-User knowledge level: Beginner in options trading - prefers simple explanations
-Account limitations: Basic options account (simple calls/puts only, no advanced spreads)
+Report format preference: Professional equity research style with structured tables and clear sections
+Analysis focus: Comprehensive fundamental and technical analysis with actionable investment recommendations
 
 ## System Architecture
 
@@ -24,10 +24,15 @@ Account limitations: Basic options account (simple calls/puts only, no advanced 
 - **Data Layer**: Modular utility classes organized in the `utils/` directory, each handling specific domain responsibilities
 - **Stock Data**: `DataFetcher` class manages yfinance API interactions for stock quotes, historical prices, financial statements (income statement, balance sheet, cash flow), and options chain data
 - **Options Analytics**: `OptionsAnalyzer` class performs quantitative calculations including historical volatility (30-day rolling), implied volatility aggregation, Greeks computation (delta, gamma, theta, vega, rho), and option contract ranking by volume/open interest
-- **AI Analysis**: `GPTAnalyzer` class interfaces with OpenAI's GPT-4o API to generate:
-  - Comprehensive stock analysis covering outlook, financial health, market sentiment, and competitive positioning
-  - **Simple beginner-friendly option trade recommendations** for basic calls and puts only
-  - Clear explanations of profit scenarios, risks, and maximum loss for each trade idea
+- **AI Analysis**: `GPTAnalyzer` class interfaces with OpenAI's GPT-4o API to generate professional equity research reports with:
+  - **Executive Summary**: 2-3 sentence overview of investment thesis and current trend
+  - **Quick Facts Table**: Key metrics including debt ratios, cash position, technical trends, options sentiment, and valuation
+  - **Financial Health Snapshot**: Structured analysis of leverage, liquidity, profitability, and cash flow with current values, trends, and interpretations
+  - **Technical & Options Landscape**: Analysis of SMA crossovers, RSI levels, and options activity (PCR, IV)
+  - **Catalysts Table**: Potential upside catalysts with timing and significance
+  - **Risks Table**: Key risks with impact assessment and mitigation strategies
+  - **Recommendation**: Color-coded rating (Buy/Hold/Neutral/Avoid) with rationale, watch items, and potential actions
+  - **Bottom Line**: Concise final takeaway summarizing the investment opportunity or risk
 - **Strategy Building**: `StrategyBuilder` class implements options strategy logic for common multi-leg strategies (bull/bear spreads, straddles, strangles, iron condors, butterflies) with P/L calculation across price ranges (for educational purposes)
 - **Visualization**: `OptionsVisualizer` class centralizes all Plotly chart generation to maintain consistent styling and reusable components
 
