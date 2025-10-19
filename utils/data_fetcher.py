@@ -114,13 +114,36 @@ class DataFetcher:
             print(f"Error fetching options data: {e}")
             return {'calls': pd.DataFrame(), 'puts': pd.DataFrame(), 'expirations': []}
     
-    def get_options_history(self, ticker, option_type, strike, expiration, period="5d"):
-        """Fetch historical data for specific options (if available)"""
+    def get_option_contract_symbol(self, ticker, expiration, strike, option_type):
+        """Get the contract symbol for a specific option"""
         try:
-            # This is limited by yfinance capabilities
-            # Historical options data is not easily available through yfinance
-            # Return empty DataFrame as placeholder
-            return pd.DataFrame()
+            stock = yf.Ticker(ticker)
+            option_chain = stock.option_chain(expiration)
+            options = option_chain.calls if option_type == 'call' else option_chain.puts
+            option_data = options[options['strike'] == strike]
+            
+            if option_data.empty:
+                return None
+            
+            return option_data.iloc[0]['contractSymbol']
+        except Exception as e:
+            print(f"Error getting contract symbol: {e}")
+            return None
+    
+    def get_options_history(self, ticker, option_type, strike, expiration, period="14d"):
+        """Fetch historical OHLC data for a specific option contract"""
+        try:
+            # Get the contract symbol
+            contract_symbol = self.get_option_contract_symbol(ticker, expiration, strike, option_type)
+            
+            if not contract_symbol:
+                return pd.DataFrame()
+            
+            # Fetch historical data for the option contract
+            option_ticker = yf.Ticker(contract_symbol)
+            historical_data = option_ticker.history(period=period)
+            
+            return historical_data
         except Exception as e:
             print(f"Error fetching options history: {e}")
             return pd.DataFrame()

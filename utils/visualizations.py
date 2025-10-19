@@ -74,7 +74,7 @@ class OptionsVisualizer:
         return fig
     
     def create_options_chain_chart(self, options_data):
-        """Create options chain visualization"""
+        """Create interactive options chain visualization with click events"""
         if options_data['calls'].empty and options_data['puts'].empty:
             return go.Figure().add_annotation(text="No options data available", 
                                             xref="paper", yref="paper", x=0.5, y=0.5)
@@ -93,8 +93,22 @@ class OptionsVisualizer:
             calls_grouped = calls_df.groupby('strike').agg({
                 'volume': 'sum',
                 'openInterest': 'sum',
-                'lastPrice': 'mean'
+                'lastPrice': 'mean',
+                'expiration': 'first',
+                'contractSymbol': 'first'
             }).reset_index()
+            
+            # Create hover text with contract details
+            hover_text = []
+            for _, row in calls_grouped.iterrows():
+                hover_text.append(
+                    f"Strike: ${row['strike']:.2f}<br>" +
+                    f"Volume: {row['volume']:,.0f}<br>" +
+                    f"Open Interest: {row['openInterest']:,.0f}<br>" +
+                    f"Last Price: ${row['lastPrice']:.2f}<br>" +
+                    f"Expiration: {row['expiration']}<br>" +
+                    f"<b>Click to see 14-day price history</b>"
+                )
             
             fig.add_trace(
                 go.Bar(
@@ -102,7 +116,10 @@ class OptionsVisualizer:
                     y=calls_grouped['volume'],
                     name='Calls Volume',
                     marker_color=self.colors['success'],
-                    opacity=0.7
+                    opacity=0.7,
+                    hovertext=hover_text,
+                    hoverinfo='text',
+                    customdata=calls_grouped[['strike', 'expiration']].values
                 ),
                 row=1, col=1
             )
@@ -115,8 +132,22 @@ class OptionsVisualizer:
             puts_grouped = puts_df.groupby('strike').agg({
                 'volume': 'sum',
                 'openInterest': 'sum',
-                'lastPrice': 'mean'
+                'lastPrice': 'mean',
+                'expiration': 'first',
+                'contractSymbol': 'first'
             }).reset_index()
+            
+            # Create hover text with contract details
+            hover_text = []
+            for _, row in puts_grouped.iterrows():
+                hover_text.append(
+                    f"Strike: ${row['strike']:.2f}<br>" +
+                    f"Volume: {row['volume']:,.0f}<br>" +
+                    f"Open Interest: {row['openInterest']:,.0f}<br>" +
+                    f"Last Price: ${row['lastPrice']:.2f}<br>" +
+                    f"Expiration: {row['expiration']}<br>" +
+                    f"<b>Click to see 14-day price history</b>"
+                )
             
             fig.add_trace(
                 go.Bar(
@@ -124,15 +155,19 @@ class OptionsVisualizer:
                     y=puts_grouped['volume'],
                     name='Puts Volume',
                     marker_color=self.colors['danger'],
-                    opacity=0.7
+                    opacity=0.7,
+                    hovertext=hover_text,
+                    hoverinfo='text',
+                    customdata=puts_grouped[['strike', 'expiration']].values
                 ),
                 row=1, col=2
             )
         
         fig.update_layout(
-            title='Options Chain Volume by Strike Price',
+            title='Options Chain Volume by Strike Price (Click any bar for 14-day history)',
             height=500,
-            showlegend=True
+            showlegend=True,
+            clickmode='event+select'
         )
         
         fig.update_xaxes(title_text="Strike Price", row=1, col=1)
@@ -260,6 +295,74 @@ class OptionsVisualizer:
             xaxis_title='Strike Price ($)',
             yaxis_title='Implied Volatility (%)',
             height=400,
+            showlegend=True,
+            hovermode='x unified'
+        )
+        
+        return fig
+    
+    def create_option_history_chart(self, historical_data, ticker, strike, option_type, expiration):
+        """Create 14-day historical price chart for a specific option"""
+        if historical_data.empty:
+            return go.Figure().add_annotation(
+                text="No historical data available for this option",
+                xref="paper", yref="paper", x=0.5, y=0.5
+            )
+        
+        fig = go.Figure()
+        
+        dates = historical_data.index
+        open_prices = historical_data['Open']
+        high_prices = historical_data['High']
+        low_prices = historical_data['Low']
+        close_prices = historical_data['Close']
+        
+        # Add lines for OHLC
+        fig.add_trace(go.Scatter(
+            x=dates, y=open_prices,
+            mode='lines+markers',
+            name='Open',
+            line=dict(color='blue', width=2),
+            marker=dict(size=6),
+            text=[f'${p:.2f}' for p in open_prices],
+            textposition='top center'
+        ))
+        
+        fig.add_trace(go.Scatter(
+            x=dates, y=high_prices,
+            mode='lines+markers',
+            name='High',
+            line=dict(color='green', width=2),
+            marker=dict(size=6),
+            text=[f'${p:.2f}' for p in high_prices],
+            textposition='top center'
+        ))
+        
+        fig.add_trace(go.Scatter(
+            x=dates, y=low_prices,
+            mode='lines+markers',
+            name='Low',
+            line=dict(color='red', width=2),
+            marker=dict(size=6),
+            text=[f'${p:.2f}' for p in low_prices],
+            textposition='bottom center'
+        ))
+        
+        fig.add_trace(go.Scatter(
+            x=dates, y=close_prices,
+            mode='lines+markers',
+            name='Close',
+            line=dict(color='black', width=2),
+            marker=dict(size=6),
+            text=[f'${p:.2f}' for p in close_prices],
+            textposition='top center'
+        ))
+        
+        fig.update_layout(
+            title=f'{ticker} ${strike} Strike {option_type.capitalize()} - 14 Day Price History<br>Expiration: {expiration}',
+            xaxis_title='Date',
+            yaxis_title='Option Price ($)',
+            height=500,
             showlegend=True,
             hovermode='x unified'
         )

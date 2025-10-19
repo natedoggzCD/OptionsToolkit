@@ -428,9 +428,48 @@ def display_analysis_results(ticker, analysis_data):
         # Options Chain Visualization
         if analysis_data['options_data']:
             st.markdown("### 📊 Options Chain Visualization")
+            st.markdown("💡 **Click any bar to see 14-day price history for that option**")
             options_chart = visualizer.create_options_chain_chart(analysis_data['options_data'])
             if options_chart:
-                st.plotly_chart(options_chart, use_container_width=True)
+                selected = st.plotly_chart(options_chart, use_container_width=True, on_select="rerun", key="options_chart")
+                
+                # Handle click events
+                if selected and 'selection' in selected and 'points' in selected['selection']:
+                    points = selected['selection']['points']
+                    if points:
+                        point = points[0]
+                        # Determine if it's a call or put based on curve number
+                        option_type = 'call' if point.get('curve_number', 0) == 0 else 'put'
+                        strike = point.get('x')
+                        
+                        # Find the expiration date for this strike
+                        if option_type == 'call' and not analysis_data['options_data']['calls'].empty:
+                            option_df = analysis_data['options_data']['calls']
+                            option_row = option_df[option_df['strike'] == strike].iloc[0]
+                            expiration = option_row['expiration']
+                        elif option_type == 'put' and not analysis_data['options_data']['puts'].empty:
+                            option_df = analysis_data['options_data']['puts']
+                            option_row = option_df[option_df['strike'] == strike].iloc[0]
+                            expiration = option_row['expiration']
+                        else:
+                            expiration = None
+                        
+                        if expiration:
+                            # Fetch historical data
+                            with st.spinner(f"Loading 14-day price history for ${strike} {option_type}..."):
+                                data_fetcher = DataFetcher()
+                                hist_data = data_fetcher.get_options_history(
+                                    ticker, option_type, strike, expiration, period="14d"
+                                )
+                                
+                                if not hist_data.empty:
+                                    st.markdown(f"#### 📈 14-Day Price History: ${strike} {option_type.upper()}")
+                                    history_chart = visualizer.create_option_history_chart(
+                                        hist_data, ticker, strike, option_type, expiration
+                                    )
+                                    st.plotly_chart(history_chart, use_container_width=True)
+                                else:
+                                    st.warning(f"No historical data available for ${strike} {option_type} option")
         
         # Profit/Loss Diagram
         st.markdown("### 💹 Profit/Loss Analysis")

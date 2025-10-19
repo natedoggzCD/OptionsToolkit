@@ -1,0 +1,205 @@
+import tkinter as tk
+from tkinter import ttk
+import pandas as pd
+import yfinance as yf
+from datetime import datetime, timedelta
+import matplotlib.pyplot as plt
+from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
+
+# Assuming global_symbol is already defined in your environment
+global_symbol = 'POET'  # Example: Set your symbol here
+
+# Load df_options DataFrame from CSV file
+df_options = pd.read_csv('df_options.csv')
+
+# Convert expiration to string if needed
+df_options['expiration'] = df_options['expiration'].astype(str)
+
+# Calculate expected profit percentage
+df_options['expected_profit_pct'] = (df_options['expected_profit'] / df_options['current_option_price']) * 100
+
+def fetch_option_data(symbol, expiration, strike, option_type):
+    """
+    Fetch historical option data (Open, High, Low, Close) for the last 14 days using yfinance.
+    """
+    ticker = yf.Ticker(symbol)
+    try:
+        options_chain = ticker.option_chain(expiration)
+        options = options_chain.calls if option_type == 'call' else options_chain.puts
+        option_data = options[options['strike'] == strike]
+
+        if option_data.empty:
+            return None
+
+        option_symbol = option_data.iloc[0]['contractSymbol']
+        option_ticker = yf.Ticker(option_symbol)
+        historical_data = option_ticker.history(period="14d")
+
+        return historical_data
+    except Exception as e:
+        print(f"Error fetching option data: {e}")
+        return None
+
+def plot_option_price(option_row):
+    """
+    Plot the past 14 trading days of option prices (Open, High, Low, Close) for the selected option using matplotlib.
+    """
+    symbol = global_symbol  # Use the global symbol directly from the environment
+
+    if not symbol:
+        for widget in plot_frame.winfo_children():
+            widget.destroy()
+        error_label = tk.Label(plot_frame, text="Please enter a valid stock symbol.")
+        error_label.pack()
+        return
+
+    expiration = option_row['expiration']
+    strike = option_row['strike']
+    option_type = option_row['option_type']
+
+    # Fetch the actual option price data
+    historical_data = fetch_option_data(symbol, expiration, strike, option_type)
+    
+    if historical_data is None:
+        for widget in plot_frame.winfo_children():
+            widget.destroy()
+        error_label = tk.Label(plot_frame, text="No historical data available.")
+        error_label.pack()
+        return
+
+    dates = historical_data.index
+    open_prices = historical_data['Open']
+    high_prices = historical_data['High']
+    low_prices = historical_data['Low']
+    close_prices = historical_data['Close']
+
+    # Clear the previous plot
+    for widget in plot_frame.winfo_children():
+        widget.destroy()
+
+    # Dynamically determine plot size based on frame size
+    width = plot_frame.winfo_width() / 100  # Convert pixels to inches
+    height = plot_frame.winfo_height() / 100
+
+    # Create the matplotlib figure with dynamic size
+    fig, ax = plt.subplots(figsize=(width, height))
+
+    ax.plot(dates, open_prices, marker='o', label='Open', color='blue')
+    ax.plot(dates, high_prices, marker='o', label='High', color='green')
+    ax.plot(dates, low_prices, marker='o', label='Low', color='red')
+    ax.plot(dates, close_prices, marker='o', label='Close', color='black')
+
+    # Add numerical values to points of interest
+    for i in range(len(dates)):
+        ax.text(dates[i], open_prices[i], f'{open_prices[i]:.2f}', fontsize=8, color='blue', ha='right')
+        ax.text(dates[i], high_prices[i], f'{high_prices[i]:.2f}', fontsize=8, color='green', ha='left')
+        ax.text(dates[i], low_prices[i], f'{low_prices[i]:.2f}', fontsize=8, color='red', ha='left')
+        ax.text(dates[i], close_prices[i], f'{close_prices[i]:.2f}', fontsize=8, color='black', ha='right')
+
+    ax.set_title(f"{symbol} Option {strike} Strike - {option_type.capitalize()} Prices (14 Days)")
+    ax.set_xlabel("Date")
+    ax.set_ylabel("Price")
+    ax.legend()
+
+    # Display the plot in the Tkinter window
+    canvas = FigureCanvasTkAgg(fig, master=plot_frame)
+    canvas.draw()
+    canvas.get_tk_widget().pack(fill=tk.BOTH, expand=True)
+
+def show_option_details(event):
+    """
+    Show details of the selected option and plot its past 14 days' prices.
+    """
+    selection = options_listbox.curselection()
+    if selection:
+        selected_index = selection[0]
+        selected_option = filtered_df.iloc[selected_index]
+        plot_option_price(selected_option)
+
+def filter_options():
+    global filtered_df
+
+    # Get the filter values from the input fields
+    selected_expiration = expiration_var.get()
+    selected_option_type = option_type_var.get()
+    
+    # Handle empty min/max strike price fields
+    try:
+        min_strike = float(strike_min_var.get())
+    except ValueError:
+        min_strike = df_options['strike'].min()
+    
+    try:
+        max_strike = float(strike_max_var.get())
+    except ValueError:
+        max_strike = df_options['strike'].max()
+    
+    # Apply the filters on the DataFrame
+    filtered_df = df_options[
+        (df_options['expiration'] == selected_expiration) &
+        (df_options['option_type'] == selected_option_type) &
+        (df_options['strike'] >= min_strike) &
+        (df_options['strike'] <= max_strike)
+    ]
+
+    # Clear the listbox before inserting new options
+    options_listbox.delete(0, tk.END)
+    
+    if not filtered_df.empty:
+        for idx, row in filtered_df.iterrows():
+            option_summary = f"Strike: {row['strike']}, Exp: {row['expiration']}, " \
+                             f"Profit: {row['expected_profit']:.2f}, Profit %: {row['expected_profit_pct']:.2f}%"
+            options_listbox.insert(tk.END, option_summary)
+    else:
+        options_listbox.insert(tk.END, "No results found.")
+
+# Initialize Tkinter window
+root = tk.Tk()
+root.title("Options Filter with 14-Day Price Chart")
+
+# Configure grid layout to make the text box resizable
+root.columnconfigure(1, weight=1)  # Allow the second column to expand
+root.rowconfigure(6, weight=1)  # Allow the listbox and plot frame to expand
+
+# Create input fields and labels for expiration date, option type, and strike range
+tk.Label(root, text="Expiration Date").grid(row=1, column=0, padx=10, pady=10)
+expiration_var = tk.StringVar(root)
+expiration_menu = ttk.Combobox(root, textvariable=expiration_var, values=list(df_options['expiration'].unique()))
+expiration_menu.grid(row=1, column=1, padx=10, pady=10, sticky="ew")
+
+tk.Label(root, text="Option Type").grid(row=2, column=0, padx=10, pady=10)
+option_type_var = tk.StringVar(root)
+option_type_menu = ttk.Combobox(root, textvariable=option_type_var, values=['call', 'put'])
+option_type_menu.grid(row=2, column=1, padx=10, pady=10, sticky="ew")
+
+tk.Label(root, text="Min Strike Price").grid(row=3, column=0, padx=10, pady=10)
+strike_min_var = tk.StringVar(root)
+strike_min_entry = tk.Entry(root, textvariable=strike_min_var)
+strike_min_entry.grid(row=3, column=1, padx=10, pady=10, sticky="ew")
+
+tk.Label(root, text="Max Strike Price").grid(row=4, column=0, padx=10, pady=10)
+strike_max_var = tk.StringVar(root)
+strike_max_entry = tk.Entry(root, textvariable=strike_max_var)
+strike_max_entry.grid(row=4, column=1, padx=10, pady=10, sticky="ew")
+
+# Create a button to apply the filters
+filter_button = tk.Button(root, text="Filter Options", command=filter_options)
+filter_button.grid(row=5, column=0, columnspan=2, padx=10, pady=10)
+
+# Create a listbox to display the filtered results
+options_listbox = tk.Listbox(root, height=10)
+options_listbox.grid(row=6, column=0, columnspan=2, padx=10, pady=10, sticky="nsew")
+options_listbox.bind("<<ListboxSelect>>", show_option_details)
+
+# Frame to display the matplotlib plot
+plot_frame = tk.Frame(root)
+plot_frame.grid(row=7, column=0, columnspan=2, padx=10, pady=10, sticky="nsew")
+
+# Configure grid weights for resizing
+root.columnconfigure(0, weight=1)
+root.columnconfigure(1, weight=1)
+root.rowconfigure(6, weight=1)
+root.rowconfigure(7, weight=1)
+
+# Run the Tkinter main loop
+root.mainloop()
