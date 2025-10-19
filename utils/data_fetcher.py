@@ -115,35 +115,81 @@ class DataFetcher:
             return {'calls': pd.DataFrame(), 'puts': pd.DataFrame(), 'expirations': []}
     
     def get_option_contract_symbol(self, ticker, expiration, strike, option_type):
-        """Get the contract symbol for a specific option"""
+        """Get the contract symbol for a specific option with validation"""
         try:
-            stock = yf.Ticker(ticker)
-            option_chain = stock.option_chain(expiration)
-            options = option_chain.calls if option_type == 'call' else option_chain.puts
-            option_data = options[options['strike'] == strike]
-            
-            if option_data.empty:
+            # Validate inputs
+            if not ticker or not expiration or strike is None or not option_type:
+                print(f"Invalid inputs: ticker={ticker}, expiration={expiration}, strike={strike}, option_type={option_type}")
                 return None
             
-            return option_data.iloc[0]['contractSymbol']
+            # Ensure option_type is lowercase
+            option_type = option_type.lower()
+            if option_type not in ['call', 'put']:
+                print(f"Invalid option_type: {option_type}. Must be 'call' or 'put'")
+                return None
+            
+            stock = yf.Ticker(ticker)
+            option_chain = stock.option_chain(expiration)
+            
+            # Select the appropriate chain based on option type
+            options = option_chain.calls if option_type == 'call' else option_chain.puts
+            
+            if options.empty:
+                print(f"No {option_type} options found for {ticker} expiring {expiration}")
+                return None
+            
+            # Find options with exact strike match
+            # Convert strike to float for comparison
+            strike_float = float(strike)
+            option_data = options[options['strike'] == strike_float]
+            
+            if option_data.empty:
+                # Try with tolerance for floating point comparison
+                tolerance = 0.01
+                option_data = options[abs(options['strike'] - strike_float) < tolerance]
+                
+                if option_data.empty:
+                    print(f"No {option_type} option found with strike ${strike} for {ticker} expiring {expiration}")
+                    print(f"Available strikes: {sorted(options['strike'].unique())}")
+                    return None
+            
+            # Get the contract symbol from the first matching option
+            contract_symbol = option_data.iloc[0]['contractSymbol']
+            print(f"Found contract: {contract_symbol} for {ticker} {strike} {option_type} expiring {expiration}")
+            return contract_symbol
+            
         except Exception as e:
-            print(f"Error getting contract symbol: {e}")
+            print(f"Error getting contract symbol for {ticker} {strike} {option_type} {expiration}: {e}")
             return None
     
     def get_options_history(self, ticker, option_type, strike, expiration, period="14d"):
-        """Fetch historical OHLC data for a specific option contract"""
+        """Fetch historical OHLC data for a specific option contract with improved error handling"""
         try:
-            # Get the contract symbol
+            # Validate inputs
+            if not all([ticker, option_type, strike, expiration]):
+                print(f"Missing required parameters for options history")
+                return pd.DataFrame()
+            
+            # Get the contract symbol with validation
             contract_symbol = self.get_option_contract_symbol(ticker, expiration, strike, option_type)
             
             if not contract_symbol:
+                print(f"Could not find contract symbol for {ticker} ${strike} {option_type} expiring {expiration}")
                 return pd.DataFrame()
             
             # Fetch historical data for the option contract
             option_ticker = yf.Ticker(contract_symbol)
             historical_data = option_ticker.history(period=period)
             
+            if historical_data.empty:
+                print(f"No historical data available for contract {contract_symbol}. This may be a newer contract.")
+                return pd.DataFrame()
+            
+            print(f"Successfully retrieved {len(historical_data)} days of data for {contract_symbol}")
             return historical_data
+            
         except Exception as e:
-            print(f"Error fetching options history: {e}")
+            print(f"Error fetching options history for {ticker} {strike} {option_type} {expiration}: {e}")
+            import traceback
+            traceback.print_exc()
             return pd.DataFrame()
