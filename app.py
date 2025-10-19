@@ -100,7 +100,7 @@ def main():
         - Top nearest expiring calls and puts
         
         **🤖 AI-Powered Insights**
-        - GPT-5 powered stock outlook analysis
+        - GPT-4o powered stock outlook analysis
         - Sentiment analysis based on financial performance
         - Volatility interpretation and market positioning
         

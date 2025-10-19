@@ -3,16 +3,14 @@ import os
 from openai import OpenAI
 
 class GPTAnalyzer:
-    """Handles GPT-5 analysis for stock and options insights"""
+    """Handles GPT-4o analysis for stock and options insights"""
     
     def __init__(self):
         self.client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
-        # the newest OpenAI model is "gpt-5" which was released August 7, 2025.
-        # do not change this unless explicitly requested by the user
-        self.model = "gpt-5"
+        self.model = "gpt-4o"
     
     def generate_comprehensive_analysis(self, ticker, stock_info, financial_data, options_data, key_metrics):
-        """Generate comprehensive GPT-5 powered analysis"""
+        """Generate comprehensive GPT-4o powered analysis"""
         
         try:
             # Prepare data summary for GPT
@@ -68,7 +66,8 @@ class GPTAnalyzer:
             pe_ratio = stock_info.get('forwardPE', 'N/A')
             beta = stock_info.get('beta', 'N/A')
             
-            summary_parts.append(f"Stock Info: Price=${current_price}, Market Cap=${market_cap:,} if market_cap != 'N/A' else 'N/A', P/E={pe_ratio}, Beta={beta}")
+            market_cap_str = f"${market_cap:,}" if market_cap != 'N/A' else 'N/A'
+            summary_parts.append(f"Stock Info: Price=${current_price}, Market Cap={market_cap_str}, P/E={pe_ratio}, Beta={beta}")
         
         # Financial highlights
         if financial_data and not financial_data['income_stmt'].empty:
@@ -77,7 +76,9 @@ class GPTAnalyzer:
                 latest_revenue = income_stmt.iloc[0].get('Total Revenue', 'N/A') if 'Total Revenue' in income_stmt.columns else 'N/A'
                 latest_net_income = income_stmt.iloc[0].get('Net Income', 'N/A') if 'Net Income' in income_stmt.columns else 'N/A'
                 
-                summary_parts.append(f"Latest Financials: Revenue=${latest_revenue:,} if latest_revenue != 'N/A' else 'N/A', Net Income=${latest_net_income:,} if latest_net_income != 'N/A' else 'N/A'")
+                revenue_str = f"${latest_revenue:,}" if latest_revenue != 'N/A' else 'N/A'
+                income_str = f"${latest_net_income:,}" if latest_net_income != 'N/A' else 'N/A'
+                summary_parts.append(f"Latest Financials: Revenue={revenue_str}, Net Income={income_str}")
             except:
                 pass
         
@@ -87,7 +88,10 @@ class GPTAnalyzer:
             avg_iv_calls = key_metrics.get('avg_iv_calls', 'N/A')
             avg_iv_puts = key_metrics.get('avg_iv_puts', 'N/A')
             
-            summary_parts.append(f"Volatility: Historical={hist_vol:.2f}% if hist_vol != 'N/A' else 'N/A', Avg IV Calls={avg_iv_calls:.2f}% if avg_iv_calls != 'N/A' else 'N/A', Avg IV Puts={avg_iv_puts:.2f}% if avg_iv_puts != 'N/A' else 'N/A'")
+            hist_vol_str = f"{hist_vol:.2f}%" if hist_vol != 'N/A' else 'N/A'
+            iv_calls_str = f"{avg_iv_calls:.2f}%" if avg_iv_calls != 'N/A' else 'N/A'
+            iv_puts_str = f"{avg_iv_puts:.2f}%" if avg_iv_puts != 'N/A' else 'N/A'
+            summary_parts.append(f"Volatility: Historical={hist_vol_str}, Avg IV Calls={iv_calls_str}, Avg IV Puts={iv_puts_str}")
         
         # Options activity
         if options_data:
