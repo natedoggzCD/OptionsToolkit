@@ -23,7 +23,14 @@ Analysis focus: Comprehensive fundamental and technical analysis with actionable
 ### Backend Architecture
 - **Data Layer**: Modular utility classes organized in the `utils/` directory, each handling specific domain responsibilities
 - **Stock Data**: `DataFetcher` class manages yfinance API interactions for stock quotes, historical prices, financial statements (income statement, balance sheet, cash flow), and options chain data
-- **Options Analytics**: `OptionsAnalyzer` class performs quantitative calculations including historical volatility (30-day rolling), implied volatility aggregation, Greeks computation (delta, gamma, theta, vega, rho), and option contract ranking by volume/open interest
+- **Options Analytics**: `OptionsAnalyzer` class performs quantitative calculations including:
+  - Historical volatility (30-day rolling)
+  - Implied volatility aggregation
+  - Technical indicators: SMA-20, SMA-50, SMA-200 with trend analysis (Bullish/Bearish/Neutral)
+  - RSI (Relative Strength Index) with overbought/oversold signals
+  - Put/Call Ratio (PCR) by volume with sentiment interpretation
+  - Greeks computation (delta, gamma, theta, vega, rho)
+  - Option contract ranking by volume/open interest
 - **AI Analysis**: `GPTAnalyzer` class interfaces with OpenAI's GPT-4o API to generate professional equity research reports with:
   - **Executive Summary**: 2-3 sentence overview of investment thesis and current trend
   - **Quick Facts Table**: Key metrics including debt ratios, cash position, technical trends, options sentiment, and valuation
