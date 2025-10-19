@@ -43,7 +43,7 @@ def main():
         
         page = st.radio(
             "Select Page:",
-            ["Analysis", "Portfolio", "Alerts", "Compare"],
+            ["Analysis", "Watchlist", "Compare"],
             key="page_selector"
         )
         st.session_state.page = page
@@ -77,10 +77,8 @@ def main():
     # Main content area - Route based on selected page
     if st.session_state.page == "Analysis":
         display_analysis_page(ticker_input, analyze_button)
-    elif st.session_state.page == "Portfolio":
-        display_portfolio_page()
-    elif st.session_state.page == "Alerts":
-        display_alerts_page()
+    elif st.session_state.page == "Watchlist":
+        display_watchlist_page()
     elif st.session_state.page == "Compare":
         display_compare_page()
 
@@ -130,16 +128,23 @@ def display_analysis_page(ticker_input, analyze_button):
         - Greeks calculations (Delta, Gamma, Theta, Vega, Rho)
         - Top nearest expiring calls and puts
         
-        **🤖 AI-Powered Insights**
-        - GPT-4o powered stock outlook analysis
-        - Sentiment analysis based on financial performance
-        - Volatility interpretation and market positioning
+        **🤖 AI-Powered Insights (GPT-4o)**
+        - Stock outlook and market sentiment analysis
+        - **Simple option trade recommendations for beginners**
+        - Clear explanations of when trades make money and what the risks are
+        
+        **📋 Watchlist & Saved Reports**
+        - Automatically saves your searches so you don't have to re-run analysis
+        - Quick access to cached reports
         
         **📉 Interactive Visualizations**
         - Historical price charts
         - Options pricing trends
-        - Profit/loss diagrams
-        - Volatility surfaces
+        - Profit/loss diagrams for different strategies
+        
+        **💡 Beginner-Friendly**
+        - Simple explanations for those new to options trading
+        - Focus on basic calls and puts (not advanced strategies)
         
         **Get started by entering a stock ticker in the sidebar! →**
         """)
@@ -184,6 +189,29 @@ def perform_analysis(ticker, data_fetcher):
         ticker, stock_info, financial_data, options_data, key_metrics
     )
     
+    # Generate trade recommendations
+    trade_recommendations = gpt_analyzer.generate_simple_trade_recommendations(
+        ticker, stock_info, options_data, key_metrics, 
+        top_options['calls'], top_options['puts']
+    )
+    
+    # Save to database
+    db = Database()
+    analysis_result = {
+        'stock_info': stock_info,
+        'financial_data': {
+            'income_stmt': financial_data['income_stmt'].to_dict() if not financial_data['income_stmt'].empty else {},
+            'balance_sheet': financial_data['balance_sheet'].to_dict() if not financial_data['balance_sheet'].empty else {},
+            'cash_flow': financial_data['cash_flow'].to_dict() if not financial_data['cash_flow'].empty else {}
+        },
+        'key_metrics': key_metrics,
+        'gpt_analysis': gpt_analysis,
+        'trade_recommendations': trade_recommendations,
+        'analyzed_at': datetime.now().isoformat()
+    }
+    db.save_report(ticker, analysis_result)
+    db.add_to_watchlist(ticker, notes=f"Last analyzed: {datetime.now().strftime('%Y-%m-%d %H:%M')}")
+    
     return {
         'stock_info': stock_info,
         'financial_data': financial_data,
@@ -192,7 +220,8 @@ def perform_analysis(ticker, data_fetcher):
         'key_metrics': key_metrics,
         'top_options': top_options,
         'greeks_data': greeks_data,
-        'gpt_analysis': gpt_analysis
+        'gpt_analysis': gpt_analysis,
+        'trade_recommendations': trade_recommendations
     }
 
 def display_analysis_results(ticker, analysis_data):
@@ -224,6 +253,45 @@ def display_analysis_results(ticker, analysis_data):
             
             st.markdown("### 🎯 Market Position")
             st.markdown(analysis_data['gpt_analysis'].get('market_positioning', 'Analysis unavailable'))
+    
+    st.markdown("---")
+    
+    # Trade Recommendations Section
+    if analysis_data.get('trade_recommendations'):
+        st.markdown("## 💡 Simple Option Trade Ideas (Beginner-Friendly)")
+        st.info("⚠️ These are AI-generated ideas for educational purposes. Always do your own research before trading. Options can expire worthless!")
+        
+        trade_recs = analysis_data['trade_recommendations']
+        
+        col1, col2 = st.columns(2)
+        
+        with col1:
+            rec1 = trade_recs.get('recommendation_1', {})
+            if rec1.get('action') != 'N/A':
+                st.markdown(f"### 🎯 Trade Idea #1: {rec1.get('action', 'N/A')}")
+                st.markdown(f"**Strike Price:** ${rec1.get('strike_price', 'N/A')}")
+                st.markdown(f"**Expiration:** {rec1.get('expiration', 'N/A')}")
+                st.markdown(f"**Why this trade?**\n{rec1.get('reasoning', 'N/A')}")
+                st.markdown(f"**When it makes money:**\n{rec1.get('profit_scenario', 'N/A')}")
+                st.markdown(f"**The risk:**\n{rec1.get('risk_explanation', 'N/A')}")
+                st.markdown(f"**Maximum loss:** {rec1.get('max_loss', 'N/A')}")
+                st.markdown(f"💡 **Beginner Tip:** {rec1.get('beginner_tip', 'N/A')}")
+        
+        with col2:
+            rec2 = trade_recs.get('recommendation_2', {})
+            if rec2.get('action') != 'N/A':
+                st.markdown(f"### 🎯 Trade Idea #2: {rec2.get('action', 'N/A')}")
+                st.markdown(f"**Strike Price:** ${rec2.get('strike_price', 'N/A')}")
+                st.markdown(f"**Expiration:** {rec2.get('expiration', 'N/A')}")
+                st.markdown(f"**Why this trade?**\n{rec2.get('reasoning', 'N/A')}")
+                st.markdown(f"**When it makes money:**\n{rec2.get('profit_scenario', 'N/A')}")
+                st.markdown(f"**The risk:**\n{rec2.get('risk_explanation', 'N/A')}")
+                st.markdown(f"**Maximum loss:** {rec2.get('max_loss', 'N/A')}")
+                st.markdown(f"💡 **Beginner Tip:** {rec2.get('beginner_tip', 'N/A')}")
+        
+        if trade_recs.get('overall_strategy'):
+            st.markdown("### 📚 Overall Guidance")
+            st.markdown(trade_recs['overall_strategy'])
     
     st.markdown("---")
     
@@ -361,8 +429,8 @@ def display_analysis_results(ticker, analysis_data):
         
         # Options Strategy Builder
         st.markdown("---")
-        st.markdown("## 🎯 Options Strategy Builder")
-        st.markdown("Build and analyze custom options strategies")
+        st.markdown("## 🎯 Options Strategy Builder (Advanced)")
+        st.info("📚 **Beginner Note:** The AI trade recommendations above focus on simple calls/puts that work with basic options accounts. The strategy builder below shows advanced multi-leg strategies (spreads, straddles, etc.) that require more experience and different account permissions. Feel free to explore, but start with the simple recommendations first!")
         
         display_strategy_builder(ticker, analysis_data)
 
@@ -554,239 +622,98 @@ def display_strategy_builder(ticker, analysis_data):
                 if be is not None:
                     st.write(f"Breakeven {i}: ${be:.2f}")
 
-def display_portfolio_page():
-    """Display the portfolio tracking page"""
-    st.markdown("## 💼 Portfolio Management")
-    st.markdown("Track and monitor your options positions")
+def load_cached_report(report_data):
+    """Load a cached report and convert back to expected format"""
+    # Convert financial data back to DataFrames
+    financial_data = {
+        'income_stmt': pd.DataFrame(report_data['financial_data'].get('income_stmt', {})),
+        'balance_sheet': pd.DataFrame(report_data['financial_data'].get('balance_sheet', {})),
+        'cash_flow': pd.DataFrame(report_data['financial_data'].get('cash_flow', {}))
+    }
     
-    db = Database()
-    data_fetcher = DataFetcher()
-    
-    # Portfolio selection/creation
-    tab1, tab2 = st.tabs(["View Portfolios", "Create New Portfolio"])
-    
-    with tab1:
-        portfolios = db.get_portfolios()
-        
-        if not portfolios:
-            st.info("No portfolios found. Create one to get started!")
-        else:
-            # Portfolio selector
-            portfolio_names = {p['id']: p['name'] for p in portfolios}
-            selected_portfolio_id = st.selectbox(
-                "Select Portfolio:",
-                options=list(portfolio_names.keys()),
-                format_func=lambda x: portfolio_names[x]
-            )
-            
-            if selected_portfolio_id:
-                portfolio = db.get_portfolio(selected_portfolio_id)
-                
-                st.markdown(f"### {portfolio['name']}")
-                if portfolio['description']:
-                    st.write(portfolio['description'])
-                
-                # Portfolio actions
-                col1, col2, col3 = st.columns([2, 1, 1])
-                with col1:
-                    if st.button("➕ Add Position"):
-                        st.session_state.show_add_position = True
-                with col2:
-                    if st.button("✏️ Edit Portfolio"):
-                        st.session_state.show_edit_portfolio = selected_portfolio_id
-                with col3:
-                    if st.button("🗑️ Delete Portfolio"):
-                        db.delete_portfolio(selected_portfolio_id)
-                        st.success("Portfolio deleted!")
-                        st.rerun()
-                
-                # Add position form
-                if st.session_state.get('show_add_position', False):
-                    st.markdown("#### Add New Position")
-                    with st.form("add_position_form"):
-                        col1, col2 = st.columns(2)
-                        with col1:
-                            ticker = st.text_input("Ticker Symbol").upper()
-                            option_type = st.selectbox("Position Type", ['call', 'put', 'stock'])
-                            strike_price = st.number_input("Strike Price", min_value=0.0, step=1.0)
-                            expiration_date = st.date_input("Expiration Date")
-                        with col2:
-                            strategy_type = st.selectbox("Strategy", 
-                                ['Single Option', 'Bull Call Spread', 'Bear Put Spread', 
-                                 'Long Straddle', 'Long Strangle', 'Iron Condor'])
-                            quantity = st.number_input("Quantity", min_value=1, value=1)
-                            entry_price = st.number_input("Entry Price", min_value=0.0, step=0.01)
-                            notes = st.text_area("Notes (optional)")
-                        
-                        submitted = st.form_submit_button("Add Position")
-                        if submitted:
-                            if ticker:
-                                db.add_position(
-                                    selected_portfolio_id, ticker, option_type, strategy_type,
-                                    strike_price, expiration_date, quantity, entry_price, notes
-                                )
-                                st.success(f"Added {ticker} position!")
-                                st.session_state.show_add_position = False
-                                st.rerun()
-                            else:
-                                st.error("Please enter a ticker symbol")
-                
-                # Display positions
-                st.markdown("#### Positions")
-                positions = db.get_portfolio_positions(selected_portfolio_id)
-                
-                if not positions:
-                    st.info("No positions in this portfolio. Add one to get started!")
-                else:
-                    # Calculate total P&L
-                    total_value = 0
-                    total_cost = 0
-                    
-                    for pos in positions:
-                        ticker = pos['ticker']
-                        
-                        # Fetch current price
-                        try:
-                            stock = yf.Ticker(ticker)
-                            current_price = stock.history(period='1d')['Close'].iloc[-1]
-                            db.update_position_price(pos['id'], current_price)
-                            pos['current_price'] = current_price
-                        except:
-                            current_price = pos['current_price'] if pos['current_price'] else pos['entry_price']
-                        
-                        position_value = current_price * pos['quantity']
-                        position_cost = pos['entry_price'] * pos['quantity']
-                        total_value += position_value
-                        total_cost += position_cost
-                    
-                    total_pnl = total_value - total_cost
-                    pnl_pct = (total_pnl / total_cost * 100) if total_cost > 0 else 0
-                    
-                    # Show summary metrics
-                    col1, col2, col3, col4 = st.columns(4)
-                    with col1:
-                        st.metric("Total Value", f"${total_value:,.2f}")
-                    with col2:
-                        st.metric("Total Cost", f"${total_cost:,.2f}")
-                    with col3:
-                        st.metric("Total P&L", f"${total_pnl:,.2f}", 
-                                 delta=f"{pnl_pct:.2f}%")
-                    with col4:
-                        st.metric("Positions", len(positions))
-                    
-                    # Display positions table
-                    positions_df = pd.DataFrame([{
-                        'Ticker': p['ticker'],
-                        'Type': p['option_type'],
-                        'Strategy': p['strategy_type'],
-                        'Strike': p['strike_price'],
-                        'Expiration': p['expiration_date'],
-                        'Quantity': p['quantity'],
-                        'Entry Price': f"${p['entry_price']:.2f}",
-                        'Current Price': f"${p['current_price']:.2f}" if p['current_price'] else 'N/A',
-                        'P&L': f"${(p['current_price'] - p['entry_price']) * p['quantity']:.2f}" if p['current_price'] else 'N/A'
-                    } for p in positions])
-                    
-                    st.dataframe(positions_df, use_container_width=True)
-                    
-                    # Position actions
-                    st.markdown("#### Manage Positions")
-                    position_to_delete = st.selectbox(
-                        "Select position to delete:",
-                        options=[p['id'] for p in positions],
-                        format_func=lambda x: f"{next(p['ticker'] for p in positions if p['id'] == x)} - {next(p['option_type'] for p in positions if p['id'] == x)}"
-                    )
-                    
-                    if st.button("Delete Selected Position"):
-                        db.delete_position(position_to_delete)
-                        st.success("Position deleted!")
-                        st.rerun()
-    
-    with tab2:
-        st.markdown("### Create New Portfolio")
-        with st.form("create_portfolio_form"):
-            portfolio_name = st.text_input("Portfolio Name")
-            portfolio_desc = st.text_area("Description (optional)")
-            
-            submitted = st.form_submit_button("Create Portfolio")
-            if submitted:
-                if portfolio_name:
-                    db.create_portfolio(portfolio_name, portfolio_desc)
-                    st.success(f"Portfolio '{portfolio_name}' created!")
-                    st.rerun()
-                else:
-                    st.error("Please enter a portfolio name")
+    # Return analysis data structure (without options_data, hist_data which need refresh)
+    return {
+        'stock_info': report_data.get('stock_info', {}),
+        'financial_data': financial_data,
+        'key_metrics': report_data.get('key_metrics', {}),
+        'gpt_analysis': report_data.get('gpt_analysis', {}),
+        'trade_recommendations': report_data.get('trade_recommendations', {}),
+        'options_data': {'calls': pd.DataFrame(), 'puts': pd.DataFrame()},  # Empty for cached
+        'hist_data': pd.DataFrame(),  # Empty for cached
+        'top_options': {'calls': pd.DataFrame(), 'puts': pd.DataFrame()},  # Empty for cached
+        'greeks_data': {}  # Empty for cached
+    }
 
-def display_alerts_page():
-    """Display the alerts management page"""
-    st.markdown("## 🔔 Alerts Management")
-    st.markdown("Set up alerts for Greeks changes and volatility spikes")
+def display_watchlist_page():
+    """Display the watchlist page with saved searches"""
+    st.markdown("## 📋 Watchlist & Saved Reports")
+    st.markdown("Quick access to your recent searches and cached analysis")
     
     db = Database()
     
-    tab1, tab2, tab3 = st.tabs(["Active Alerts", "Create Alert", "Alert History"])
+    # Get watchlist and saved reports
+    watchlist = db.get_watchlist()
+    saved_reports = db.get_all_saved_reports()
     
-    with tab1:
-        st.markdown("### Active Alerts")
-        alerts = db.get_active_alerts()
+    if not watchlist:
+        st.info("No stocks in your watchlist yet. Analyze a stock to add it automatically!")
+    else:
+        st.markdown("### 🔖 Your Watchlist")
         
-        if not alerts:
-            st.info("No active alerts. Create one to get started!")
-        else:
-            for alert in alerts:
-                col1, col2, col3 = st.columns([3, 1, 1])
-                with col1:
-                    st.write(f"**{alert['ticker']}** - {alert['metric_name']} {alert['comparison_operator']} {alert['threshold_value']}")
-                with col2:
-                    if st.button("Deactivate", key=f"deactivate_{alert['id']}"):
-                        db.deactivate_alert(alert['id'])
-                        st.success("Alert deactivated!")
-                        st.rerun()
-                with col3:
-                    if st.button("Delete", key=f"delete_{alert['id']}"):
-                        db.delete_alert(alert['id'])
-                        st.success("Alert deleted!")
-                        st.rerun()
-    
-    with tab2:
-        st.markdown("### Create New Alert")
-        with st.form("create_alert_form"):
-            col1, col2 = st.columns(2)
+        # Display watchlist items
+        for item in watchlist:
+            col1, col2, col3, col4 = st.columns([2, 3, 2, 1])
+            
             with col1:
-                ticker = st.text_input("Ticker Symbol").upper()
-                alert_type = st.selectbox("Alert Type", ['Greeks', 'Volatility', 'Price'])
-                metric_name = st.selectbox("Metric", 
-                    ['Delta', 'Gamma', 'Theta', 'Vega', 'Implied Volatility', 'Historical Volatility', 'Price'])
+                st.markdown(f"**{item['ticker']}**")
+            
             with col2:
-                comparison_operator = st.selectbox("Condition", ['>', '<', '>=', '<=', '='])
-                threshold_value = st.number_input("Threshold Value", min_value=0.0, step=0.01)
+                st.text(item['notes'] if item['notes'] else "No notes")
             
-            submitted = st.form_submit_button("Create Alert")
-            if submitted:
-                if ticker:
-                    db.create_alert(ticker, alert_type, metric_name, threshold_value, comparison_operator)
-                    st.success(f"Alert created for {ticker}!")
-                    st.rerun()
+            with col3:
+                # Check if we have a saved report
+                saved_report = db.get_saved_report(item['ticker'])
+                if saved_report:
+                    report_age = datetime.now() - datetime.fromisoformat(saved_report['created_at'].replace('Z', '+00:00').replace('+00:00', ''))
+                    if report_age.days == 0:
+                        age_str = f"{report_age.seconds // 3600}h ago"
+                    else:
+                        age_str = f"{report_age.days}d ago"
+                    
+                    if st.button(f"📊 View Report ({age_str})", key=f"view_{item['ticker']}"):
+                        # Load cached report
+                        st.session_state.analyzed_ticker = item['ticker']
+                        st.session_state.analysis_data = load_cached_report(saved_report['report_data'])
+                        st.session_state.page = 'Analysis'
+                        st.rerun()
                 else:
-                    st.error("Please enter a ticker symbol")
-    
-    with tab3:
-        st.markdown("### Recent Triggered Alerts")
-        recent_alerts = db.get_recent_alerts(limit=20)
-        
-        if not recent_alerts:
-            st.info("No triggered alerts yet")
-        else:
-            alerts_df = pd.DataFrame([{
-                'Time': a['triggered_at'],
-                'Ticker': a['ticker'],
-                'Metric': a['metric_name'],
-                'Value': a['metric_value'],
-                'Threshold': a['threshold_value'],
-                'Message': a['message']
-            } for a in recent_alerts])
+                    st.text("No saved report")
             
-            st.dataframe(alerts_df, use_container_width=True)
+            with col4:
+                if st.button("🗑️", key=f"del_{item['ticker']}"):
+                    db.remove_from_watchlist(item['ticker'])
+                    st.success(f"Removed {item['ticker']}")
+                    st.rerun()
+        
+        st.markdown("---")
+        
+        # Update/Refresh buttons
+        st.markdown("### ⚡ Quick Actions")
+        col1, col2 = st.columns(2)
+        
+        with col1:
+            refresh_ticker = st.selectbox(
+                "Select stock to refresh:",
+                options=[w['ticker'] for w in watchlist]
+            )
+        
+        with col2:
+            if st.button("🔄 Refresh Analysis", type="primary"):
+                # Trigger fresh analysis
+                st.session_state.analyzed_ticker = refresh_ticker
+                st.session_state.analysis_data = None
+                st.session_state.page = 'Analysis'
+                st.rerun()
 
 def display_compare_page():
     """Display the comparison page for multiple tickers"""

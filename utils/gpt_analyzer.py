@@ -103,6 +103,132 @@ class GPTAnalyzer:
         
         return " | ".join(summary_parts) if summary_parts else f"Limited data available for {ticker}"
     
+    def generate_simple_trade_recommendations(self, ticker, stock_info, options_data, key_metrics, top_calls, top_puts):
+        """Generate simple, beginner-friendly option trade recommendations (basic puts/calls only)"""
+        
+        try:
+            # Prepare options summary
+            options_summary = self._prepare_options_summary(ticker, stock_info, options_data, key_metrics, top_calls, top_puts)
+            
+            trade_prompt = f"""
+            You are helping a beginner options trader who only has access to BASIC put and call options (no spreads, no advanced strategies).
+            
+            Stock: {ticker}
+            Current Data:
+            {options_summary}
+            
+            Based on this data, provide 1-2 simple trade recommendations using ONLY basic calls or puts.
+            
+            Return your response in the following JSON format:
+            {{
+                "recommendation_1": {{
+                    "action": "Buy Call" or "Buy Put",
+                    "strike_price": actual strike price from the options data,
+                    "expiration": expiration date from the options data,
+                    "reasoning": "Clear explanation for a beginner (2-3 sentences) - explain why this trade makes sense",
+                    "profit_scenario": "When does this make money? (1-2 sentences)",
+                    "risk_explanation": "What's the risk? (1-2 sentences)",
+                    "max_loss": "Maximum amount you can lose",
+                    "beginner_tip": "One practical tip for executing this trade"
+                }},
+                "recommendation_2": {{
+                    "action": "Buy Call" or "Buy Put",
+                    "strike_price": actual strike price,
+                    "expiration": expiration date,
+                    "reasoning": "Clear explanation (2-3 sentences)",
+                    "profit_scenario": "When does this make money? (1-2 sentences)",
+                    "risk_explanation": "What's the risk? (1-2 sentences)",
+                    "max_loss": "Maximum amount you can lose",
+                    "beginner_tip": "One practical tip"
+                }},
+                "overall_strategy": "Brief overall guidance for beginners (2-3 sentences)"
+            }}
+            
+            IMPORTANT RULES:
+            - ONLY recommend basic "Buy Call" or "Buy Put" trades (no selling, no spreads)
+            - Use actual strike prices and expirations from the provided options data
+            - Keep explanations simple - assume the trader is learning
+            - Focus on risk management - emphasize that options can expire worthless
+            - Provide realistic profit/loss scenarios
+            - If the data doesn't support a good trade, say so clearly
+            """
+            
+            response = self.client.chat.completions.create(
+                model=self.model,
+                messages=[
+                    {"role": "system", "content": "You are a patient options trading educator helping beginners. Keep explanations simple and focus on risk management. Only suggest basic call/put purchases."},
+                    {"role": "user", "content": trade_prompt}
+                ],
+                response_format={"type": "json_object"},
+                max_completion_tokens=4096
+            )
+            
+            trade_recommendations = json.loads(response.choices[0].message.content)
+            return trade_recommendations
+            
+        except Exception as e:
+            print(f"Error generating trade recommendations: {e}")
+            return self._get_fallback_recommendations()
+    
+    def _prepare_options_summary(self, ticker, stock_info, options_data, key_metrics, top_calls, top_puts):
+        """Prepare options data summary for trade recommendations"""
+        
+        summary_parts = []
+        
+        # Current stock price
+        current_price = stock_info.get('currentPrice', 'N/A') if stock_info else 'N/A'
+        summary_parts.append(f"Current Stock Price: ${current_price}")
+        
+        # Volatility
+        if key_metrics:
+            hist_vol = key_metrics.get('hist_volatility', 'N/A')
+            avg_iv = key_metrics.get('avg_iv_calls', 'N/A')
+            hist_vol_str = f"{hist_vol:.2f}%" if hist_vol != 'N/A' else 'N/A'
+            avg_iv_str = f"{avg_iv:.2f}%" if avg_iv != 'N/A' else 'N/A'
+            summary_parts.append(f"Volatility - Historical: {hist_vol_str}, Implied: {avg_iv_str}")
+        
+        # Top call options
+        if top_calls and len(top_calls) > 0:
+            call_info = []
+            for _, call in top_calls.iterrows():
+                call_info.append(f"Strike ${call.get('strike', 'N/A')}, Exp {call.get('expiration', 'N/A')}, Last ${call.get('lastPrice', 'N/A')}, IV {call.get('impliedVolatility', 'N/A')}")
+            summary_parts.append(f"Top Call Options:\n" + "\n".join(call_info[:3]))
+        
+        # Top put options
+        if top_puts and len(top_puts) > 0:
+            put_info = []
+            for _, put in top_puts.iterrows():
+                put_info.append(f"Strike ${put.get('strike', 'N/A')}, Exp {put.get('expiration', 'N/A')}, Last ${put.get('lastPrice', 'N/A')}, IV {put.get('impliedVolatility', 'N/A')}")
+            summary_parts.append(f"Top Put Options:\n" + "\n".join(put_info[:3]))
+        
+        return "\n".join(summary_parts)
+    
+    def _get_fallback_recommendations(self):
+        """Return fallback recommendations if GPT call fails"""
+        return {
+            "recommendation_1": {
+                "action": "N/A",
+                "strike_price": "N/A",
+                "expiration": "N/A",
+                "reasoning": "Unable to generate recommendations due to API limitations. Please review the options data manually.",
+                "profit_scenario": "Not available",
+                "risk_explanation": "Not available",
+                "max_loss": "Not available",
+                "beginner_tip": "Always start with small positions when learning options trading."
+            },
+            "recommendation_2": {
+                "action": "N/A",
+                "strike_price": "N/A",
+                "expiration": "N/A",
+                "reasoning": "Unable to generate recommendations due to API limitations.",
+                "profit_scenario": "Not available",
+                "risk_explanation": "Not available",
+                "max_loss": "Not available",
+                "beginner_tip": "Never risk more than you can afford to lose."
+            },
+            "overall_strategy": "Trade recommendations unavailable. Consider paper trading or consulting with a financial advisor before trading real money."
+        }
+    
     def _get_fallback_analysis(self):
         """Return fallback analysis if GPT call fails"""
         return {
