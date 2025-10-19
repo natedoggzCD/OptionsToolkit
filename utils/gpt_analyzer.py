@@ -173,6 +173,8 @@ class GPTAnalyzer:
     def _prepare_options_summary(self, ticker, stock_info, options_data, key_metrics, top_calls, top_puts):
         """Prepare options data summary for trade recommendations"""
         
+        import pandas as pd
+        
         summary_parts = []
         
         # Current stock price
@@ -187,15 +189,15 @@ class GPTAnalyzer:
             avg_iv_str = f"{avg_iv:.2f}%" if avg_iv != 'N/A' else 'N/A'
             summary_parts.append(f"Volatility - Historical: {hist_vol_str}, Implied: {avg_iv_str}")
         
-        # Top call options
-        if top_calls and len(top_calls) > 0:
+        # Top call options - ensure it's a DataFrame
+        if top_calls is not None and isinstance(top_calls, pd.DataFrame) and not top_calls.empty:
             call_info = []
             for _, call in top_calls.iterrows():
                 call_info.append(f"Strike ${call.get('strike', 'N/A')}, Exp {call.get('expiration', 'N/A')}, Last ${call.get('lastPrice', 'N/A')}, IV {call.get('impliedVolatility', 'N/A')}")
             summary_parts.append(f"Top Call Options:\n" + "\n".join(call_info[:3]))
         
-        # Top put options
-        if top_puts and len(top_puts) > 0:
+        # Top put options - ensure it's a DataFrame
+        if top_puts is not None and isinstance(top_puts, pd.DataFrame) and not top_puts.empty:
             put_info = []
             for _, put in top_puts.iterrows():
                 put_info.append(f"Strike ${put.get('strike', 'N/A')}, Exp {put.get('expiration', 'N/A')}, Last ${put.get('lastPrice', 'N/A')}, IV {put.get('impliedVolatility', 'N/A')}")

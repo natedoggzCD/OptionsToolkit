@@ -42,11 +42,13 @@ class Database:
                 )
                 return cursor.fetchone()['id']
             except psycopg2.IntegrityError:
-                # Ticker already exists, update instead
+                # Ticker already exists, rollback and update instead
+                conn.rollback()
                 cursor.execute(
                     "UPDATE watchlist SET last_updated = %s, notes = %s WHERE ticker = %s RETURNING id",
                     (datetime.now(), notes, ticker.upper())
                 )
+                conn.commit()
                 return cursor.fetchone()['id']
     
     def get_watchlist(self):
@@ -83,11 +85,13 @@ class Database:
                 )
                 return cursor.fetchone()['id']
             except psycopg2.IntegrityError:
-                # Report already exists, update instead
+                # Report already exists, rollback and update instead
+                conn.rollback()
                 cursor.execute(
                     "UPDATE saved_reports SET report_data = %s, created_at = %s WHERE ticker = %s RETURNING id",
                     (json.dumps(report_data), datetime.now(), ticker.upper())
                 )
+                conn.commit()
                 return cursor.fetchone()['id']
     
     def get_saved_report(self, ticker):
@@ -100,7 +104,9 @@ class Database:
             )
             result = cursor.fetchone()
             if result:
-                result['report_data'] = json.loads(result['report_data'])
+                # JSONB data is already parsed by psycopg2, only parse if it's still a string
+                if isinstance(result['report_data'], str):
+                    result['report_data'] = json.loads(result['report_data'])
             return result
     
     def get_all_saved_reports(self):

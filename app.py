@@ -195,14 +195,24 @@ def perform_analysis(ticker, data_fetcher):
         top_options['calls'], top_options['puts']
     )
     
-    # Save to database
+    # Save to database (convert DataFrames to serializable format)
     db = Database()
+    
+    # Helper function to convert DataFrame to JSON-serializable dict
+    def df_to_serializable(df):
+        if df.empty:
+            return {}
+        # Reset index to convert any datetime indices to columns
+        df_reset = df.reset_index()
+        # Convert to dict and handle any datetime/Timestamp objects
+        return df_reset.astype(str).to_dict()
+    
     analysis_result = {
         'stock_info': stock_info,
         'financial_data': {
-            'income_stmt': financial_data['income_stmt'].to_dict() if not financial_data['income_stmt'].empty else {},
-            'balance_sheet': financial_data['balance_sheet'].to_dict() if not financial_data['balance_sheet'].empty else {},
-            'cash_flow': financial_data['cash_flow'].to_dict() if not financial_data['cash_flow'].empty else {}
+            'income_stmt': df_to_serializable(financial_data['income_stmt']),
+            'balance_sheet': df_to_serializable(financial_data['balance_sheet']),
+            'cash_flow': df_to_serializable(financial_data['cash_flow'])
         },
         'key_metrics': key_metrics,
         'gpt_analysis': gpt_analysis,
@@ -674,7 +684,12 @@ def display_watchlist_page():
                 # Check if we have a saved report
                 saved_report = db.get_saved_report(item['ticker'])
                 if saved_report:
-                    report_age = datetime.now() - datetime.fromisoformat(saved_report['created_at'].replace('Z', '+00:00').replace('+00:00', ''))
+                    # Handle both datetime objects and strings
+                    created_at = saved_report['created_at']
+                    if isinstance(created_at, str):
+                        created_at = datetime.fromisoformat(created_at.replace('Z', '+00:00').replace('+00:00', ''))
+                    
+                    report_age = datetime.now() - created_at
                     if report_age.days == 0:
                         age_str = f"{report_age.seconds // 3600}h ago"
                     else:
