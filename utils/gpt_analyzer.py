@@ -10,37 +10,71 @@ class GPTAnalyzer:
         self.model = "gpt-4o"
     
     def generate_comprehensive_analysis(self, ticker, stock_info, financial_data, options_data, key_metrics):
-        """Generate comprehensive GPT-4o powered analysis"""
+        """Generate comprehensive GPT-4o powered analysis in professional format"""
         
         try:
             # Prepare data summary for GPT
             data_summary = self._prepare_data_summary(ticker, stock_info, financial_data, options_data, key_metrics)
             
-            # Generate analysis
+            # Generate analysis with structured format
             analysis_prompt = f"""
-            Analyze the following stock and options data for {ticker} and provide comprehensive insights.
+            Analyze the following stock and options data for {ticker} and provide a comprehensive equity research report.
             
             Data Summary:
             {data_summary}
             
             Please provide analysis in the following JSON format:
             {{
-                "stock_outlook": "Detailed analysis of overall stock outlook and future prospects (2-3 sentences)",
-                "financial_health": "Assessment of financial health based on available financial data (2-3 sentences)",
-                "sentiment_analysis": "Market sentiment analysis based on financial performance and options activity (2-3 sentences)",
-                "market_positioning": "Analysis of market position and competitive standing (2-3 sentences)",
-                "volatility_analysis": "Interpretation of volatility metrics and what they indicate (2-3 sentences)",
-                "greeks_explanation_calls": "Practical explanation of what the call options Greeks mean for traders (2-3 sentences)",
-                "greeks_explanation_puts": "Practical explanation of what the put options Greeks mean for traders (2-3 sentences)"
+                "executive_summary": "2-3 sentence summary of the overall investment thesis and current trend",
+                "quick_facts": {{
+                    "debt_to_equity": "Value and brief comment",
+                    "debt_to_assets": "Value and brief comment",
+                    "net_debt": "Value in millions with percentage of assets",
+                    "total_assets": "Value in millions",
+                    "total_equity": "Value in millions",
+                    "cash_position": "Value in millions with liquidity ratio if available",
+                    "technical_trend": "SMA trend and RSI interpretation",
+                    "options_sentiment": "PCR or IV interpretation or 'Data not available'",
+                    "valuation_metrics": "P/E, P/S, or market cap summary or 'Data not available'"
+                }},
+                "financial_health": {{
+                    "leverage": {{"metric": "D/E and D/A ratios", "trend": "QoQ/YoY or 'No trend data'", "interpretation": "Brief assessment"}},
+                    "liquidity": {{"metric": "Current ratio or cash position", "trend": "QoQ/YoY or 'Unknown'", "interpretation": "Brief assessment"}},
+                    "profitability": {{"metric": "Margin metrics if available", "trend": "QoQ/YoY or 'N/A'", "interpretation": "Brief assessment"}},
+                    "cash_flow": {{"metric": "OCF/FCF if available", "trend": "QoQ/YoY or 'N/A'", "interpretation": "Brief assessment"}}
+                }},
+                "technical_options_landscape": "3-4 sentences covering SMA crossovers, RSI levels, and options activity (PCR, IV) if available",
+                "catalysts": [
+                    {{"catalyst": "Catalyst name", "why_matters": "Brief explanation", "timing": "Expected timeframe"}},
+                    {{"catalyst": "Catalyst name", "why_matters": "Brief explanation", "timing": "Expected timeframe"}},
+                    {{"catalyst": "Catalyst name", "why_matters": "Brief explanation", "timing": "Expected timeframe"}}
+                ],
+                "risks": [
+                    {{"risk": "Risk name", "impact": "Potential impact", "mitigation": "How to manage this risk"}},
+                    {{"risk": "Risk name", "impact": "Potential impact", "mitigation": "How to manage this risk"}},
+                    {{"risk": "Risk name", "impact": "Potential impact", "mitigation": "How to manage this risk"}}
+                ],
+                "recommendation": {{
+                    "rating": "Buy / Hold / Neutral / Avoid",
+                    "rationale": "2-3 sentences explaining the rating based on technicals, fundamentals, and risk/reward",
+                    "watch_items": ["Item 1", "Item 2", "Item 3"],
+                    "potential_action": "Specific action steps (e.g., 'Buy on dip below $X', 'Hold and monitor earnings', 'Avoid until profitability improves')"
+                }},
+                "bottom_line": "1-2 sentence final takeaway summarizing the investment opportunity or risk"
             }}
             
-            Focus on actionable insights and avoid generic statements. Be specific about what the data indicates.
+            Focus on:
+            - Professional equity research style like institutional reports
+            - Specific numbers and metrics from the data provided
+            - Realistic assessment - acknowledge data limitations
+            - Clear actionable insights
+            - Risk-aware perspective
             """
             
             response = self.client.chat.completions.create(
                 model=self.model,
                 messages=[
-                    {"role": "system", "content": "You are a professional financial analyst with expertise in stocks and options trading. Provide clear, actionable insights based on the data provided."},
+                    {"role": "system", "content": "You are a professional equity research analyst creating institutional-quality stock reports. Provide specific, data-driven analysis with clear structure. Acknowledge limitations when data is missing."},
                     {"role": "user", "content": analysis_prompt}
                 ],
                 response_format={"type": "json_object"},
@@ -55,7 +89,7 @@ class GPTAnalyzer:
             return self._get_fallback_analysis()
     
     def _prepare_data_summary(self, ticker, stock_info, financial_data, options_data, key_metrics):
-        """Prepare a concise data summary for GPT analysis"""
+        """Prepare a comprehensive data summary for GPT analysis"""
         
         summary_parts = []
         
@@ -63,26 +97,96 @@ class GPTAnalyzer:
         if stock_info:
             current_price = stock_info.get('currentPrice', 'N/A')
             market_cap = stock_info.get('marketCap', 'N/A')
-            pe_ratio = stock_info.get('forwardPE', 'N/A')
+            pe_ratio = stock_info.get('forwardPE', stock_info.get('trailingPE', 'N/A'))
+            pb_ratio = stock_info.get('priceToBook', 'N/A')
             beta = stock_info.get('beta', 'N/A')
+            dividend_yield = stock_info.get('dividendYield', 0)
             
-            market_cap_str = f"${market_cap:,}" if market_cap != 'N/A' else 'N/A'
-            summary_parts.append(f"Stock Info: Price=${current_price}, Market Cap={market_cap_str}, P/E={pe_ratio}, Beta={beta}")
+            market_cap_str = f"${market_cap/1e6:.1f}M" if market_cap != 'N/A' and market_cap else 'N/A'
+            div_yield_str = f"{dividend_yield*100:.2f}%" if dividend_yield else "N/A"
+            
+            summary_parts.append(f"Stock Info: {ticker} @ ${current_price}, Market Cap={market_cap_str}, P/E={pe_ratio}, P/B={pb_ratio}, Beta={beta}, Div Yield={div_yield_str}")
         
-        # Financial highlights
-        if financial_data and not financial_data['income_stmt'].empty:
+        # Financial highlights from balance sheet and income statement
+        if financial_data:
             try:
-                income_stmt = financial_data['income_stmt']
-                latest_revenue = income_stmt.iloc[0].get('Total Revenue', 'N/A') if 'Total Revenue' in income_stmt.columns else 'N/A'
-                latest_net_income = income_stmt.iloc[0].get('Net Income', 'N/A') if 'Net Income' in income_stmt.columns else 'N/A'
+                # Balance sheet metrics
+                if not financial_data['balance_sheet'].empty:
+                    bs = financial_data['balance_sheet']
+                    latest_bs = bs.iloc[0] if len(bs) > 0 else None
+                    
+                    if latest_bs is not None:
+                        total_assets = latest_bs.get('Total Assets', 'N/A')
+                        total_debt = latest_bs.get('Total Debt', latest_bs.get('Long Term Debt', 'N/A'))
+                        total_equity = latest_bs.get('Stockholders Equity', latest_bs.get('Total Equity Gross Minority Interest', 'N/A'))
+                        cash = latest_bs.get('Cash And Cash Equivalents', 'N/A')
+                        
+                        # Calculate debt ratios if data available
+                        if total_debt != 'N/A' and total_equity != 'N/A' and total_equity != 0:
+                            de_ratio = total_debt / total_equity if total_equity else 'N/A'
+                        else:
+                            de_ratio = 'N/A'
+                        
+                        if total_debt != 'N/A' and total_assets != 'N/A' and total_assets != 0:
+                            da_ratio = total_debt / total_assets if total_assets else 'N/A'
+                        else:
+                            da_ratio = 'N/A'
+                        
+                        assets_str = f"${total_assets/1e6:.1f}M" if total_assets != 'N/A' else 'N/A'
+                        equity_str = f"${total_equity/1e6:.1f}M" if total_equity != 'N/A' else 'N/A'
+                        debt_str = f"${total_debt/1e6:.1f}M" if total_debt != 'N/A' else 'N/A'
+                        cash_str = f"${cash/1e6:.1f}M" if cash != 'N/A' else 'N/A'
+                        de_str = f"{de_ratio:.2f}" if de_ratio != 'N/A' else 'N/A'
+                        da_str = f"{da_ratio:.2f}" if da_ratio != 'N/A' else 'N/A'
+                        
+                        summary_parts.append(f"Balance Sheet: Assets={assets_str}, Equity={equity_str}, Debt={debt_str}, Cash={cash_str}, D/E={de_str}, D/A={da_str}")
                 
-                revenue_str = f"${latest_revenue:,}" if latest_revenue != 'N/A' else 'N/A'
-                income_str = f"${latest_net_income:,}" if latest_net_income != 'N/A' else 'N/A'
-                summary_parts.append(f"Latest Financials: Revenue={revenue_str}, Net Income={income_str}")
-            except:
-                pass
+                # Income statement metrics
+                if not financial_data['income_stmt'].empty:
+                    income = financial_data['income_stmt']
+                    latest_income = income.iloc[0] if len(income) > 0 else None
+                    
+                    if latest_income is not None:
+                        revenue = latest_income.get('Total Revenue', 'N/A')
+                        net_income = latest_income.get('Net Income', 'N/A')
+                        operating_income = latest_income.get('Operating Income', 'N/A')
+                        gross_profit = latest_income.get('Gross Profit', 'N/A')
+                        
+                        # Calculate margins if data available
+                        if revenue != 'N/A' and revenue != 0:
+                            gross_margin = (gross_profit / revenue * 100) if gross_profit != 'N/A' else 'N/A'
+                            operating_margin = (operating_income / revenue * 100) if operating_income != 'N/A' else 'N/A'
+                            net_margin = (net_income / revenue * 100) if net_income != 'N/A' else 'N/A'
+                        else:
+                            gross_margin = operating_margin = net_margin = 'N/A'
+                        
+                        revenue_str = f"${revenue/1e6:.1f}M" if revenue != 'N/A' else 'N/A'
+                        income_str = f"${net_income/1e6:.1f}M" if net_income != 'N/A' else 'N/A'
+                        gm_str = f"{gross_margin:.1f}%" if gross_margin != 'N/A' else 'N/A'
+                        om_str = f"{operating_margin:.1f}%" if operating_margin != 'N/A' else 'N/A'
+                        nm_str = f"{net_margin:.1f}%" if net_margin != 'N/A' else 'N/A'
+                        
+                        summary_parts.append(f"Income Statement: Revenue={revenue_str}, Net Income={income_str}, Gross Margin={gm_str}, Operating Margin={om_str}, Net Margin={nm_str}")
+                
+                # Cash flow metrics
+                if not financial_data['cash_flow'].empty:
+                    cf = financial_data['cash_flow']
+                    latest_cf = cf.iloc[0] if len(cf) > 0 else None
+                    
+                    if latest_cf is not None:
+                        operating_cf = latest_cf.get('Operating Cash Flow', 'N/A')
+                        capex = latest_cf.get('Capital Expenditure', 'N/A')
+                        free_cf = latest_cf.get('Free Cash Flow', 'N/A')
+                        
+                        ocf_str = f"${operating_cf/1e6:.1f}M" if operating_cf != 'N/A' else 'N/A'
+                        capex_str = f"${capex/1e6:.1f}M" if capex != 'N/A' else 'N/A'
+                        fcf_str = f"${free_cf/1e6:.1f}M" if free_cf != 'N/A' else 'N/A'
+                        
+                        summary_parts.append(f"Cash Flow: OCF={ocf_str}, CapEx={capex_str}, FCF={fcf_str}")
+            except Exception as e:
+                print(f"Error processing financial data: {e}")
         
-        # Key metrics
+        # Key metrics (volatility, technicals)
         if key_metrics:
             hist_vol = key_metrics.get('hist_volatility', 'N/A')
             avg_iv_calls = key_metrics.get('avg_iv_calls', 'N/A')
@@ -98,147 +202,52 @@ class GPTAnalyzer:
             calls_count = len(options_data['calls']) if not options_data['calls'].empty else 0
             puts_count = len(options_data['puts']) if not options_data['puts'].empty else 0
             
-            if calls_count > 0 or puts_count > 0:
-                summary_parts.append(f"Options Activity: {calls_count} call options, {puts_count} put options available")
+            # Calculate Put/Call ratio by volume if available
+            if calls_count > 0 and puts_count > 0:
+                try:
+                    total_call_volume = options_data['calls']['volume'].sum()
+                    total_put_volume = options_data['puts']['volume'].sum()
+                    pcr = total_put_volume / total_call_volume if total_call_volume > 0 else 'N/A'
+                    pcr_str = f"{pcr:.2f}" if pcr != 'N/A' else 'N/A'
+                    summary_parts.append(f"Options Activity: {calls_count} calls, {puts_count} puts, PCR={pcr_str}")
+                except:
+                    summary_parts.append(f"Options Activity: {calls_count} calls, {puts_count} puts")
         
         return " | ".join(summary_parts) if summary_parts else f"Limited data available for {ticker}"
-    
-    def generate_simple_trade_recommendations(self, ticker, stock_info, options_data, key_metrics, top_calls, top_puts):
-        """Generate simple, beginner-friendly option trade recommendations (basic puts/calls only)"""
-        
-        try:
-            # Prepare options summary
-            options_summary = self._prepare_options_summary(ticker, stock_info, options_data, key_metrics, top_calls, top_puts)
-            
-            trade_prompt = f"""
-            You are helping a beginner options trader who only has access to BASIC put and call options (no spreads, no advanced strategies).
-            
-            Stock: {ticker}
-            Current Data:
-            {options_summary}
-            
-            Based on this data, provide 1-2 simple trade recommendations using ONLY basic calls or puts.
-            
-            Return your response in the following JSON format:
-            {{
-                "recommendation_1": {{
-                    "action": "Buy Call" or "Buy Put",
-                    "strike_price": actual strike price from the options data,
-                    "expiration": expiration date from the options data,
-                    "reasoning": "Clear explanation for a beginner (2-3 sentences) - explain why this trade makes sense",
-                    "profit_scenario": "When does this make money? (1-2 sentences)",
-                    "risk_explanation": "What's the risk? (1-2 sentences)",
-                    "max_loss": "Maximum amount you can lose",
-                    "beginner_tip": "One practical tip for executing this trade"
-                }},
-                "recommendation_2": {{
-                    "action": "Buy Call" or "Buy Put",
-                    "strike_price": actual strike price,
-                    "expiration": expiration date,
-                    "reasoning": "Clear explanation (2-3 sentences)",
-                    "profit_scenario": "When does this make money? (1-2 sentences)",
-                    "risk_explanation": "What's the risk? (1-2 sentences)",
-                    "max_loss": "Maximum amount you can lose",
-                    "beginner_tip": "One practical tip"
-                }},
-                "overall_strategy": "Brief overall guidance for beginners (2-3 sentences)"
-            }}
-            
-            IMPORTANT RULES:
-            - ONLY recommend basic "Buy Call" or "Buy Put" trades (no selling, no spreads)
-            - Use actual strike prices and expirations from the provided options data
-            - Keep explanations simple - assume the trader is learning
-            - Focus on risk management - emphasize that options can expire worthless
-            - Provide realistic profit/loss scenarios
-            - If the data doesn't support a good trade, say so clearly
-            """
-            
-            response = self.client.chat.completions.create(
-                model=self.model,
-                messages=[
-                    {"role": "system", "content": "You are a patient options trading educator helping beginners. Keep explanations simple and focus on risk management. Only suggest basic call/put purchases."},
-                    {"role": "user", "content": trade_prompt}
-                ],
-                response_format={"type": "json_object"},
-                max_completion_tokens=4096
-            )
-            
-            trade_recommendations = json.loads(response.choices[0].message.content)
-            return trade_recommendations
-            
-        except Exception as e:
-            print(f"Error generating trade recommendations: {e}")
-            return self._get_fallback_recommendations()
-    
-    def _prepare_options_summary(self, ticker, stock_info, options_data, key_metrics, top_calls, top_puts):
-        """Prepare options data summary for trade recommendations"""
-        
-        import pandas as pd
-        
-        summary_parts = []
-        
-        # Current stock price
-        current_price = stock_info.get('currentPrice', 'N/A') if stock_info else 'N/A'
-        summary_parts.append(f"Current Stock Price: ${current_price}")
-        
-        # Volatility
-        if key_metrics:
-            hist_vol = key_metrics.get('hist_volatility', 'N/A')
-            avg_iv = key_metrics.get('avg_iv_calls', 'N/A')
-            hist_vol_str = f"{hist_vol:.2f}%" if hist_vol != 'N/A' else 'N/A'
-            avg_iv_str = f"{avg_iv:.2f}%" if avg_iv != 'N/A' else 'N/A'
-            summary_parts.append(f"Volatility - Historical: {hist_vol_str}, Implied: {avg_iv_str}")
-        
-        # Top call options - ensure it's a DataFrame
-        if top_calls is not None and isinstance(top_calls, pd.DataFrame) and not top_calls.empty:
-            call_info = []
-            for _, call in top_calls.iterrows():
-                call_info.append(f"Strike ${call.get('strike', 'N/A')}, Exp {call.get('expiration', 'N/A')}, Last ${call.get('lastPrice', 'N/A')}, IV {call.get('impliedVolatility', 'N/A')}")
-            summary_parts.append(f"Top Call Options:\n" + "\n".join(call_info[:3]))
-        
-        # Top put options - ensure it's a DataFrame
-        if top_puts is not None and isinstance(top_puts, pd.DataFrame) and not top_puts.empty:
-            put_info = []
-            for _, put in top_puts.iterrows():
-                put_info.append(f"Strike ${put.get('strike', 'N/A')}, Exp {put.get('expiration', 'N/A')}, Last ${put.get('lastPrice', 'N/A')}, IV {put.get('impliedVolatility', 'N/A')}")
-            summary_parts.append(f"Top Put Options:\n" + "\n".join(put_info[:3]))
-        
-        return "\n".join(summary_parts)
-    
-    def _get_fallback_recommendations(self):
-        """Return fallback recommendations if GPT call fails"""
-        return {
-            "recommendation_1": {
-                "action": "N/A",
-                "strike_price": "N/A",
-                "expiration": "N/A",
-                "reasoning": "Unable to generate recommendations due to API limitations. Please review the options data manually.",
-                "profit_scenario": "Not available",
-                "risk_explanation": "Not available",
-                "max_loss": "Not available",
-                "beginner_tip": "Always start with small positions when learning options trading."
-            },
-            "recommendation_2": {
-                "action": "N/A",
-                "strike_price": "N/A",
-                "expiration": "N/A",
-                "reasoning": "Unable to generate recommendations due to API limitations.",
-                "profit_scenario": "Not available",
-                "risk_explanation": "Not available",
-                "max_loss": "Not available",
-                "beginner_tip": "Never risk more than you can afford to lose."
-            },
-            "overall_strategy": "Trade recommendations unavailable. Consider paper trading or consulting with a financial advisor before trading real money."
-        }
     
     def _get_fallback_analysis(self):
         """Return fallback analysis if GPT call fails"""
         return {
-            "stock_outlook": "Analysis unavailable due to API limitations. Please check the financial data and metrics manually.",
-            "financial_health": "Financial health assessment requires manual review of the financial statements provided.",
-            "sentiment_analysis": "Market sentiment analysis unavailable. Please review options volume and pricing trends.",
-            "market_positioning": "Market position analysis unavailable. Consider reviewing competitor performance and market trends.",
-            "volatility_analysis": "Volatility interpretation unavailable. Compare historical and implied volatility manually.",
-            "greeks_explanation_calls": "Greeks analysis for calls unavailable. Review Delta, Gamma, Theta, and Vega values in the data.",
-            "greeks_explanation_puts": "Greeks analysis for puts unavailable. Review Delta, Gamma, Theta, and Vega values in the data."
+            "executive_summary": "Analysis unavailable due to API limitations. Please review the financial data and metrics manually.",
+            "quick_facts": {
+                "debt_to_equity": "Data unavailable",
+                "debt_to_assets": "Data unavailable",
+                "net_debt": "Data unavailable",
+                "total_assets": "Data unavailable",
+                "total_equity": "Data unavailable",
+                "cash_position": "Data unavailable",
+                "technical_trend": "Data unavailable",
+                "options_sentiment": "Data unavailable",
+                "valuation_metrics": "Data unavailable"
+            },
+            "financial_health": {
+                "leverage": {"metric": "N/A", "trend": "N/A", "interpretation": "Data unavailable"},
+                "liquidity": {"metric": "N/A", "trend": "N/A", "interpretation": "Data unavailable"},
+                "profitability": {"metric": "N/A", "trend": "N/A", "interpretation": "Data unavailable"},
+                "cash_flow": {"metric": "N/A", "trend": "N/A", "interpretation": "Data unavailable"}
+            },
+            "technical_options_landscape": "Technical and options analysis unavailable. Please review charts and options data manually.",
+            "catalysts": [
+                {"catalyst": "Data unavailable", "why_matters": "API limitations", "timing": "N/A"}
+            ],
+            "risks": [
+                {"risk": "Data unavailable", "impact": "API limitations", "mitigation": "Manual review required"}
+            ],
+            "recommendation": {
+                "rating": "Neutral",
+                "rationale": "Analysis unavailable due to API limitations. Manual review recommended.",
+                "watch_items": ["Check financial statements", "Review technical charts", "Monitor news"],
+                "potential_action": "Conduct manual analysis before making investment decisions"
+            },
+            "bottom_line": "Automated analysis unavailable. Please review all data manually before making investment decisions."
         }
