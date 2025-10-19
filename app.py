@@ -428,48 +428,71 @@ def display_analysis_results(ticker, analysis_data):
         # Options Chain Visualization
         if analysis_data['options_data']:
             st.markdown("### 📊 Options Chain Visualization")
-            st.markdown("💡 **Click any bar to see 14-day price history for that option**")
             options_chart = visualizer.create_options_chain_chart(analysis_data['options_data'])
             if options_chart:
-                selected = st.plotly_chart(options_chart, use_container_width=True, on_select="rerun", key="options_chart")
+                st.plotly_chart(options_chart, use_container_width=True, key="options_chart")
+            
+            # Interactive option price history selector
+            st.markdown("#### 📈 View 14-Day Price History for Specific Option")
+            col1, col2, col3 = st.columns([2, 2, 1])
+            
+            with col1:
+                option_type_select = st.selectbox(
+                    "Option Type",
+                    options=['Call', 'Put'],
+                    key="hist_option_type"
+                )
+            
+            # Get available strikes for selected option type
+            option_type_lower = option_type_select.lower()
+            if option_type_lower == 'call' and not analysis_data['options_data']['calls'].empty:
+                available_options = analysis_data['options_data']['calls'].copy()
+            elif option_type_lower == 'put' and not analysis_data['options_data']['puts'].empty:
+                available_options = analysis_data['options_data']['puts'].copy()
+            else:
+                available_options = pd.DataFrame()
+            
+            if not available_options.empty:
+                # Group by strike and get top volumes
+                strike_options = available_options.groupby('strike').agg({
+                    'volume': 'sum',
+                    'openInterest': 'sum',
+                    'expiration': 'first',
+                    'lastPrice': 'mean'
+                }).reset_index()
+                strike_options = strike_options.sort_values('volume', ascending=False)
                 
-                # Handle click events
-                if selected and 'selection' in selected and 'points' in selected['selection']:
-                    points = selected['selection']['points']
-                    if points:
-                        point = points[0]
-                        # Determine if it's a call or put based on curve number
-                        option_type = 'call' if point.get('curve_number', 0) == 0 else 'put'
-                        strike = point.get('x')
+                with col2:
+                    strike_select = st.selectbox(
+                        "Strike Price",
+                        options=strike_options['strike'].tolist(),
+                        format_func=lambda x: f"${x:.2f} (Vol: {strike_options[strike_options['strike']==x]['volume'].iloc[0]:,.0f})",
+                        key="hist_strike"
+                    )
+                
+                with col3:
+                    show_history = st.button("Show History", key="show_hist_btn")
+                
+                if show_history:
+                    selected_row = strike_options[strike_options['strike'] == strike_select].iloc[0]
+                    expiration = selected_row['expiration']
+                    
+                    with st.spinner(f"Loading 14-day price history for ${strike_select} {option_type_select}..."):
+                        data_fetcher = DataFetcher()
+                        hist_data = data_fetcher.get_options_history(
+                            ticker, option_type_lower, strike_select, expiration, period="14d"
+                        )
                         
-                        # Find the expiration date for this strike
-                        if option_type == 'call' and not analysis_data['options_data']['calls'].empty:
-                            option_df = analysis_data['options_data']['calls']
-                            option_row = option_df[option_df['strike'] == strike].iloc[0]
-                            expiration = option_row['expiration']
-                        elif option_type == 'put' and not analysis_data['options_data']['puts'].empty:
-                            option_df = analysis_data['options_data']['puts']
-                            option_row = option_df[option_df['strike'] == strike].iloc[0]
-                            expiration = option_row['expiration']
+                        if not hist_data.empty:
+                            st.success(f"✅ Found {len(hist_data)} trading days of data")
+                            history_chart = visualizer.create_option_history_chart(
+                                hist_data, ticker, strike_select, option_type_lower, expiration
+                            )
+                            st.plotly_chart(history_chart, use_container_width=True)
                         else:
-                            expiration = None
-                        
-                        if expiration:
-                            # Fetch historical data
-                            with st.spinner(f"Loading 14-day price history for ${strike} {option_type}..."):
-                                data_fetcher = DataFetcher()
-                                hist_data = data_fetcher.get_options_history(
-                                    ticker, option_type, strike, expiration, period="14d"
-                                )
-                                
-                                if not hist_data.empty:
-                                    st.markdown(f"#### 📈 14-Day Price History: ${strike} {option_type.upper()}")
-                                    history_chart = visualizer.create_option_history_chart(
-                                        hist_data, ticker, strike, option_type, expiration
-                                    )
-                                    st.plotly_chart(history_chart, use_container_width=True)
-                                else:
-                                    st.warning(f"No historical data available for ${strike} {option_type} option")
+                            st.warning(f"⚠️ No historical data available for ${strike_select} {option_type_select} option. This may be a newer contract with limited trading history.")
+            else:
+                st.info(f"No {option_type_select} options data available")
         
         # Profit/Loss Diagram
         st.markdown("### 💹 Profit/Loss Analysis")
