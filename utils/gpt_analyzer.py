@@ -20,10 +20,12 @@ class GPTAnalyzer:
             analysis_prompt = f"""
             Analyze the following stock and options data for {ticker} and provide a comprehensive equity research report.
             
+            IMPORTANT: Use the ACTUAL data provided below. Do NOT make up values or use generic placeholders.
+            
             Data Summary:
             {data_summary}
             
-            Please provide analysis in the following JSON format:
+            Please provide analysis in the following JSON format using the ACTUAL metrics provided above:
             {{
                 "executive_summary": "2-3 sentence summary of the overall investment thesis and current trend",
                 "quick_facts": {{
@@ -188,6 +190,7 @@ class GPTAnalyzer:
         
         # Key metrics (volatility, technicals)
         if key_metrics:
+            # Volatility metrics
             hist_vol = key_metrics.get('hist_volatility', 'N/A')
             avg_iv_calls = key_metrics.get('avg_iv_calls', 'N/A')
             avg_iv_puts = key_metrics.get('avg_iv_puts', 'N/A')
@@ -196,6 +199,27 @@ class GPTAnalyzer:
             iv_calls_str = f"{avg_iv_calls:.2f}%" if avg_iv_calls != 'N/A' else 'N/A'
             iv_puts_str = f"{avg_iv_puts:.2f}%" if avg_iv_puts != 'N/A' else 'N/A'
             summary_parts.append(f"Volatility: Historical={hist_vol_str}, Avg IV Calls={iv_calls_str}, Avg IV Puts={iv_puts_str}")
+            
+            # Technical indicators
+            sma_20 = key_metrics.get('sma_20')
+            sma_50 = key_metrics.get('sma_50')
+            sma_200 = key_metrics.get('sma_200')
+            sma_trend = key_metrics.get('sma_trend', 'N/A')
+            rsi = key_metrics.get('rsi')
+            rsi_signal = key_metrics.get('rsi_signal', 'N/A')
+            
+            sma_20_str = f"${sma_20:.2f}" if sma_20 is not None else 'N/A'
+            sma_50_str = f"${sma_50:.2f}" if sma_50 is not None else 'N/A'
+            sma_200_str = f"${sma_200:.2f}" if sma_200 is not None else 'N/A'
+            rsi_str = f"{rsi:.1f}" if rsi is not None else 'N/A'
+            
+            summary_parts.append(f"Technical Indicators: SMA-20={sma_20_str}, SMA-50={sma_50_str}, SMA-200={sma_200_str}, Trend={sma_trend}, RSI={rsi_str} ({rsi_signal})")
+            
+            # Options sentiment
+            pcr = key_metrics.get('put_call_ratio')
+            pcr_signal = key_metrics.get('pcr_signal', 'N/A')
+            pcr_str = f"{pcr:.2f}" if pcr is not None else 'N/A'
+            summary_parts.append(f"Options Sentiment: Put/Call Ratio={pcr_str} ({pcr_signal})")
         
         # Options activity
         if options_data:
