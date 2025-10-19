@@ -240,26 +240,131 @@ def display_analysis_results(ticker, analysis_data):
         if st.button("📄 Export PDF Report"):
             export_pdf_report(ticker, analysis_data)
     
-    # AI Summary Section (Prominent at top)
-    st.markdown("## 🤖 AI-Powered Analysis Summary")
+    # Professional Equity Research Report Header
+    st.markdown(f"## 📊 {ticker} – Equity Research Summary")
     
     if analysis_data['gpt_analysis']:
-        # Create columns for different analysis aspects
-        col1, col2 = st.columns(2)
+        gpt = analysis_data['gpt_analysis']
         
-        with col1:
-            st.markdown("### 📊 Stock Outlook")
-            st.markdown(analysis_data['gpt_analysis'].get('stock_outlook', 'Analysis unavailable'))
-            
-            st.markdown("### 💰 Financial Health")
-            st.markdown(analysis_data['gpt_analysis'].get('financial_health', 'Analysis unavailable'))
+        # Executive Summary
+        st.markdown("### Executive Summary")
+        st.markdown(gpt.get('executive_summary', 'Analysis unavailable'))
+        st.markdown("---")
         
-        with col2:
-            st.markdown("### 📈 Market Sentiment")
-            st.markdown(analysis_data['gpt_analysis'].get('sentiment_analysis', 'Analysis unavailable'))
+        # Quick Facts Table
+        st.markdown("### 1. Quick Facts")
+        quick_facts = gpt.get('quick_facts', {})
+        
+        quick_facts_data = {
+            "Item": ["Debt-to-Equity", "Debt-to-Assets", "Net Debt", "Total Assets", "Total Equity", 
+                     "Cash Position", "Technical Trend", "Options Sentiment", "Valuation"],
+            "Value": [
+                quick_facts.get('debt_to_equity', 'N/A'),
+                quick_facts.get('debt_to_assets', 'N/A'),
+                quick_facts.get('net_debt', 'N/A'),
+                quick_facts.get('total_assets', 'N/A'),
+                quick_facts.get('total_equity', 'N/A'),
+                quick_facts.get('cash_position', 'N/A'),
+                quick_facts.get('technical_trend', 'N/A'),
+                quick_facts.get('options_sentiment', 'N/A'),
+                quick_facts.get('valuation_metrics', 'N/A')
+            ]
+        }
+        st.table(pd.DataFrame(quick_facts_data))
+        
+        # Financial Health Snapshot
+        st.markdown("### 2. Financial Health Snapshot")
+        fin_health = gpt.get('financial_health', {})
+        
+        if fin_health:
+            fin_health_data = {
+                "Metric": [],
+                "Current": [],
+                "Trend": [],
+                "Interpretation": []
+            }
             
-            st.markdown("### 🎯 Market Position")
-            st.markdown(analysis_data['gpt_analysis'].get('market_positioning', 'Analysis unavailable'))
+            for category in ['leverage', 'liquidity', 'profitability', 'cash_flow']:
+                if category in fin_health:
+                    cat_data = fin_health[category]
+                    fin_health_data["Metric"].append(category.replace('_', ' ').title())
+                    fin_health_data["Current"].append(cat_data.get('metric', 'N/A'))
+                    fin_health_data["Trend"].append(cat_data.get('trend', 'N/A'))
+                    fin_health_data["Interpretation"].append(cat_data.get('interpretation', 'N/A'))
+            
+            if fin_health_data["Metric"]:
+                st.table(pd.DataFrame(fin_health_data))
+        
+        # Technical & Options Landscape
+        st.markdown("### 3. Technical & Options Landscape")
+        st.markdown(gpt.get('technical_options_landscape', 'Analysis unavailable'))
+        
+        # Catalysts & Potential Upside
+        st.markdown("### 4. Catalysts & Potential Upside")
+        catalysts = gpt.get('catalysts', [])
+        
+        if catalysts:
+            catalysts_data = {
+                "Catalyst": [],
+                "Why It Matters": [],
+                "Timing": []
+            }
+            
+            for catalyst in catalysts:
+                catalysts_data["Catalyst"].append(catalyst.get('catalyst', 'N/A'))
+                catalysts_data["Why It Matters"].append(catalyst.get('why_matters', 'N/A'))
+                catalysts_data["Timing"].append(catalyst.get('timing', 'N/A'))
+            
+            st.table(pd.DataFrame(catalysts_data))
+        
+        # Risks & Caveats
+        st.markdown("### 5. Risks & Caveats")
+        risks = gpt.get('risks', [])
+        
+        if risks:
+            risks_data = {
+                "Risk": [],
+                "Impact": [],
+                "Mitigation": []
+            }
+            
+            for risk in risks:
+                risks_data["Risk"].append(risk.get('risk', 'N/A'))
+                risks_data["Impact"].append(risk.get('impact', 'N/A'))
+                risks_data["Mitigation"].append(risk.get('mitigation', 'N/A'))
+            
+            st.table(pd.DataFrame(risks_data))
+        
+        # Recommendation
+        st.markdown("### 6. Recommendation")
+        recommendation = gpt.get('recommendation', {})
+        
+        if recommendation:
+            rating = recommendation.get('rating', 'Neutral')
+            
+            # Color-code the recommendation
+            if 'buy' in rating.lower():
+                st.success(f"**Rating: {rating}**")
+            elif 'hold' in rating.lower() or 'neutral' in rating.lower():
+                st.info(f"**Rating: {rating}**")
+            elif 'avoid' in rating.lower() or 'sell' in rating.lower():
+                st.warning(f"**Rating: {rating}**")
+            else:
+                st.info(f"**Rating: {rating}**")
+            
+            st.markdown(f"**Why?** {recommendation.get('rationale', 'N/A')}")
+            
+            st.markdown("**What to Watch:**")
+            watch_items = recommendation.get('watch_items', [])
+            for item in watch_items:
+                st.markdown(f"- {item}")
+            
+            st.markdown(f"**Potential Action:** {recommendation.get('potential_action', 'N/A')}")
+        
+        # Bottom Line
+        st.markdown("---")
+        st.markdown("### Bottom Line")
+        st.info(gpt.get('bottom_line', 'Analysis summary unavailable'))
     
     st.markdown("---")
     
@@ -325,20 +430,16 @@ def display_analysis_results(ticker, analysis_data):
     if analysis_data['options_data']:
         st.markdown("## 🎯 Options Analysis")
         
-        # Volatility Analysis
-        col1, col2 = st.columns(2)
-        
-        with col1:
-            st.markdown("### 📊 Volatility Metrics")
-            if analysis_data['key_metrics']:
+        # Volatility Metrics
+        st.markdown("### 📊 Volatility Metrics")
+        if analysis_data['key_metrics']:
+            col1, col2, col3 = st.columns(3)
+            with col1:
                 st.metric("Historical Volatility (30d)", f"{analysis_data['key_metrics'].get('hist_volatility', 0):.2f}%")
+            with col2:
                 st.metric("Average IV (Calls)", f"{analysis_data['key_metrics'].get('avg_iv_calls', 0):.2f}%")
+            with col3:
                 st.metric("Average IV (Puts)", f"{analysis_data['key_metrics'].get('avg_iv_puts', 0):.2f}%")
-        
-        with col2:
-            if analysis_data['gpt_analysis']:
-                st.markdown("### 🤖 AI Volatility Analysis")
-                st.markdown(analysis_data['gpt_analysis'].get('volatility_analysis', 'Analysis unavailable'))
         
         # Top Options
         st.markdown("### 🔥 Top Nearest Expiring Options")
@@ -370,13 +471,6 @@ def display_analysis_results(ticker, analysis_data):
                     st.markdown(f"**{option_type.title()} Greeks**")
                     greeks_df = pd.DataFrame(analysis_data['greeks_data'][option_type])
                     st.dataframe(greeks_df, use_container_width=True)
-                    
-                    # GPT Greeks explanation
-                    if analysis_data['gpt_analysis']:
-                        greeks_explanation = analysis_data['gpt_analysis'].get(f'greeks_explanation_{option_type}', '')
-                        if greeks_explanation:
-                            st.markdown(f"**AI Explanation ({option_type.title()}):**")
-                            st.markdown(greeks_explanation)
         
         # Options Chain Visualization
         if analysis_data['options_data']:
