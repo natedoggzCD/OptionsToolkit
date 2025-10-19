@@ -196,31 +196,36 @@ def perform_analysis(ticker, data_fetcher):
     )
     
     # Save to database (convert DataFrames to serializable format)
-    db = Database()
-    
-    # Helper function to convert DataFrame to JSON-serializable dict
-    def df_to_serializable(df):
-        if df.empty:
-            return {}
-        # Reset index to convert any datetime indices to columns
-        df_reset = df.reset_index()
-        # Convert to dict and handle any datetime/Timestamp objects
-        return df_reset.astype(str).to_dict()
-    
-    analysis_result = {
-        'stock_info': stock_info,
-        'financial_data': {
-            'income_stmt': df_to_serializable(financial_data['income_stmt']),
-            'balance_sheet': df_to_serializable(financial_data['balance_sheet']),
-            'cash_flow': df_to_serializable(financial_data['cash_flow'])
-        },
-        'key_metrics': key_metrics,
-        'gpt_analysis': gpt_analysis,
-        'trade_recommendations': trade_recommendations,
-        'analyzed_at': datetime.now().isoformat()
-    }
-    db.save_report(ticker, analysis_result)
-    db.add_to_watchlist(ticker, notes=f"Last analyzed: {datetime.now().strftime('%Y-%m-%d %H:%M')}")
+    try:
+        db = Database()
+        
+        # Helper function to convert DataFrame to JSON-serializable dict
+        def df_to_serializable(df):
+            if df.empty:
+                return {}
+            # Reset index to convert any datetime indices to columns
+            df_reset = df.reset_index()
+            # Convert to dict and handle any datetime/Timestamp objects
+            return df_reset.astype(str).to_dict()
+        
+        analysis_result = {
+            'stock_info': stock_info,
+            'financial_data': {
+                'income_stmt': df_to_serializable(financial_data['income_stmt']),
+                'balance_sheet': df_to_serializable(financial_data['balance_sheet']),
+                'cash_flow': df_to_serializable(financial_data['cash_flow'])
+            },
+            'key_metrics': key_metrics,
+            'gpt_analysis': gpt_analysis,
+            'trade_recommendations': trade_recommendations,
+            'analyzed_at': datetime.now().isoformat()
+        }
+        db.save_report(ticker, analysis_result)
+        db.add_to_watchlist(ticker, notes=f"Last analyzed: {datetime.now().strftime('%Y-%m-%d %H:%M')}")
+    except Exception as db_error:
+        # Log the database error but don't fail the analysis
+        st.warning(f"⚠️ Analysis completed but couldn't save to database: {str(db_error)}")
+        st.info("Your analysis results are still available below, but won't be cached for later viewing.")
     
     return {
         'stock_info': stock_info,
