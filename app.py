@@ -189,12 +189,6 @@ def perform_analysis(ticker, data_fetcher):
         ticker, stock_info, financial_data, options_data, key_metrics
     )
     
-    # Generate trade recommendations
-    trade_recommendations = gpt_analyzer.generate_simple_trade_recommendations(
-        ticker, stock_info, options_data, key_metrics, 
-        top_options['calls'], top_options['puts']
-    )
-    
     # Save to database (convert DataFrames to serializable format)
     try:
         db = Database()
@@ -217,7 +211,6 @@ def perform_analysis(ticker, data_fetcher):
             },
             'key_metrics': key_metrics,
             'gpt_analysis': gpt_analysis,
-            'trade_recommendations': trade_recommendations,
             'analyzed_at': datetime.now().isoformat()
         }
         db.save_report(ticker, analysis_result)
@@ -235,8 +228,7 @@ def perform_analysis(ticker, data_fetcher):
         'key_metrics': key_metrics,
         'top_options': top_options,
         'greeks_data': greeks_data,
-        'gpt_analysis': gpt_analysis,
-        'trade_recommendations': trade_recommendations
+        'gpt_analysis': gpt_analysis
     }
 
 def display_analysis_results(ticker, analysis_data):
@@ -268,45 +260,6 @@ def display_analysis_results(ticker, analysis_data):
             
             st.markdown("### 🎯 Market Position")
             st.markdown(analysis_data['gpt_analysis'].get('market_positioning', 'Analysis unavailable'))
-    
-    st.markdown("---")
-    
-    # Trade Recommendations Section
-    if analysis_data.get('trade_recommendations'):
-        st.markdown("## 💡 Simple Option Trade Ideas (Beginner-Friendly)")
-        st.info("⚠️ These are AI-generated ideas for educational purposes. Always do your own research before trading. Options can expire worthless!")
-        
-        trade_recs = analysis_data['trade_recommendations']
-        
-        col1, col2 = st.columns(2)
-        
-        with col1:
-            rec1 = trade_recs.get('recommendation_1', {})
-            if rec1.get('action') != 'N/A':
-                st.markdown(f"### 🎯 Trade Idea #1: {rec1.get('action', 'N/A')}")
-                st.markdown(f"**Strike Price:** ${rec1.get('strike_price', 'N/A')}")
-                st.markdown(f"**Expiration:** {rec1.get('expiration', 'N/A')}")
-                st.markdown(f"**Why this trade?**\n{rec1.get('reasoning', 'N/A')}")
-                st.markdown(f"**When it makes money:**\n{rec1.get('profit_scenario', 'N/A')}")
-                st.markdown(f"**The risk:**\n{rec1.get('risk_explanation', 'N/A')}")
-                st.markdown(f"**Maximum loss:** {rec1.get('max_loss', 'N/A')}")
-                st.markdown(f"💡 **Beginner Tip:** {rec1.get('beginner_tip', 'N/A')}")
-        
-        with col2:
-            rec2 = trade_recs.get('recommendation_2', {})
-            if rec2.get('action') != 'N/A':
-                st.markdown(f"### 🎯 Trade Idea #2: {rec2.get('action', 'N/A')}")
-                st.markdown(f"**Strike Price:** ${rec2.get('strike_price', 'N/A')}")
-                st.markdown(f"**Expiration:** {rec2.get('expiration', 'N/A')}")
-                st.markdown(f"**Why this trade?**\n{rec2.get('reasoning', 'N/A')}")
-                st.markdown(f"**When it makes money:**\n{rec2.get('profit_scenario', 'N/A')}")
-                st.markdown(f"**The risk:**\n{rec2.get('risk_explanation', 'N/A')}")
-                st.markdown(f"**Maximum loss:** {rec2.get('max_loss', 'N/A')}")
-                st.markdown(f"💡 **Beginner Tip:** {rec2.get('beginner_tip', 'N/A')}")
-        
-        if trade_recs.get('overall_strategy'):
-            st.markdown("### 📚 Overall Guidance")
-            st.markdown(trade_recs['overall_strategy'])
     
     st.markdown("---")
     
@@ -434,7 +387,7 @@ def display_analysis_results(ticker, analysis_data):
             
             # Interactive option price history selector
             st.markdown("#### 📈 View 14-Day Price History for Specific Option")
-            col1, col2, col3 = st.columns([2, 2, 1])
+            col1, col2, col3, col4 = st.columns([2, 2, 2, 1])
             
             with col1:
                 option_type_select = st.selectbox(
@@ -443,7 +396,7 @@ def display_analysis_results(ticker, analysis_data):
                     key="hist_option_type"
                 )
             
-            # Get available strikes for selected option type
+            # Get available options for selected option type
             option_type_lower = option_type_select.lower()
             if option_type_lower == 'call' and not analysis_data['options_data']['calls'].empty:
                 available_options = analysis_data['options_data']['calls'].copy()
@@ -453,44 +406,46 @@ def display_analysis_results(ticker, analysis_data):
                 available_options = pd.DataFrame()
             
             if not available_options.empty:
-                # Group by strike and get top volumes
-                strike_options = available_options.groupby('strike').agg({
-                    'volume': 'sum',
-                    'openInterest': 'sum',
-                    'expiration': 'first',
-                    'lastPrice': 'mean'
-                }).reset_index()
-                strike_options = strike_options.sort_values('volume', ascending=False)
+                # Get unique strikes sorted by volume
+                strike_volumes = available_options.groupby('strike')['volume'].sum().sort_values(ascending=False)
                 
                 with col2:
                     strike_select = st.selectbox(
                         "Strike Price",
-                        options=strike_options['strike'].tolist(),
-                        format_func=lambda x: f"${x:.2f} (Vol: {strike_options[strike_options['strike']==x]['volume'].iloc[0]:,.0f})",
+                        options=strike_volumes.index.tolist(),
+                        format_func=lambda x: f"${x:.2f} (Vol: {strike_volumes[x]:,.0f})",
                         key="hist_strike"
                     )
                 
+                # Get available expirations for selected strike
+                strike_options = available_options[available_options['strike'] == strike_select].copy()
+                available_expirations = strike_options['expiration'].unique().tolist()
+                
                 with col3:
+                    expiration_select = st.selectbox(
+                        "Expiration Date",
+                        options=available_expirations,
+                        key="hist_expiration"
+                    )
+                
+                with col4:
                     show_history = st.button("Show History", key="show_hist_btn")
                 
                 if show_history:
-                    selected_row = strike_options[strike_options['strike'] == strike_select].iloc[0]
-                    expiration = selected_row['expiration']
-                    
-                    with st.spinner(f"Loading 14-day price history for ${strike_select} {option_type_select}..."):
+                    with st.spinner(f"Loading 14-day price history for ${strike_select} {option_type_select} expiring {expiration_select}..."):
                         data_fetcher = DataFetcher()
                         hist_data = data_fetcher.get_options_history(
-                            ticker, option_type_lower, strike_select, expiration, period="14d"
+                            ticker, option_type_lower, strike_select, expiration_select, period="14d"
                         )
                         
                         if not hist_data.empty:
                             st.success(f"✅ Found {len(hist_data)} trading days of data")
                             history_chart = visualizer.create_option_history_chart(
-                                hist_data, ticker, strike_select, option_type_lower, expiration
+                                hist_data, ticker, strike_select, option_type_lower, expiration_select
                             )
                             st.plotly_chart(history_chart, use_container_width=True)
                         else:
-                            st.warning(f"⚠️ No historical data available for ${strike_select} {option_type_select} option. This may be a newer contract with limited trading history.")
+                            st.warning(f"⚠️ No historical data available for ${strike_select} {option_type_select} option expiring {expiration_select}. This may be a newer contract with limited trading history.")
             else:
                 st.info(f"No {option_type_select} options data available")
         
@@ -507,7 +462,7 @@ def display_analysis_results(ticker, analysis_data):
         # Options Strategy Builder
         st.markdown("---")
         st.markdown("## 🎯 Options Strategy Builder (Advanced)")
-        st.info("📚 **Beginner Note:** The AI trade recommendations above focus on simple calls/puts that work with basic options accounts. The strategy builder below shows advanced multi-leg strategies (spreads, straddles, etc.) that require more experience and different account permissions. Feel free to explore, but start with the simple recommendations first!")
+        st.info("📚 **Note:** The strategy builder below shows advanced multi-leg strategies (spreads, straddles, iron condors, etc.) that require more experience and advanced options trading permissions. These strategies are for educational purposes only.")
         
         display_strategy_builder(ticker, analysis_data)
 
@@ -714,7 +669,6 @@ def load_cached_report(report_data):
         'financial_data': financial_data,
         'key_metrics': report_data.get('key_metrics', {}),
         'gpt_analysis': report_data.get('gpt_analysis', {}),
-        'trade_recommendations': report_data.get('trade_recommendations', {}),
         'options_data': {'calls': pd.DataFrame(), 'puts': pd.DataFrame()},  # Empty for cached
         'hist_data': pd.DataFrame(),  # Empty for cached
         'top_options': {'calls': pd.DataFrame(), 'puts': pd.DataFrame()},  # Empty for cached
