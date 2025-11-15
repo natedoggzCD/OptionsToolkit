@@ -152,6 +152,11 @@ def display_analysis_page(ticker_input, analyze_button):
 def perform_analysis(ticker, data_fetcher):
     """Perform comprehensive stock and options analysis"""
     
+    # Capture analysis start time with timezone info
+    from datetime import timezone
+    analysis_timestamp_utc = datetime.now(timezone.utc)
+    analysis_timestamp_display = analysis_timestamp_utc.strftime("%Y-%m-%d %H:%M:%S UTC")
+    
     # Initialize analyzers
     options_analyzer = OptionsAnalyzer()
     gpt_analyzer = GPTAnalyzer()
@@ -211,10 +216,10 @@ def perform_analysis(ticker, data_fetcher):
             },
             'key_metrics': key_metrics,
             'gpt_analysis': gpt_analysis,
-            'analyzed_at': datetime.now().isoformat()
+            'analyzed_at': analysis_timestamp_utc.isoformat()
         }
         db.save_report(ticker, analysis_result)
-        db.add_to_watchlist(ticker, notes=f"Last analyzed: {datetime.now().strftime('%Y-%m-%d %H:%M')}")
+        db.add_to_watchlist(ticker, notes=f"Last analyzed: {analysis_timestamp_display}")
     except Exception as db_error:
         # Log the database error but don't fail the analysis
         st.warning(f"⚠️ Analysis completed but couldn't save to database: {str(db_error)}")
@@ -228,7 +233,9 @@ def perform_analysis(ticker, data_fetcher):
         'key_metrics': key_metrics,
         'top_options': top_options,
         'greeks_data': greeks_data,
-        'gpt_analysis': gpt_analysis
+        'gpt_analysis': gpt_analysis,
+        'analyzed_at': analysis_timestamp_utc.isoformat(),
+        'analyzed_at_display': analysis_timestamp_display
     }
 
 def display_analysis_results(ticker, analysis_data):
@@ -247,9 +254,14 @@ def display_analysis_results(ticker, analysis_data):
     with st.expander("📅 Data Sources & Timestamps", expanded=False):
         st.markdown("### Data Provenance")
         
-        # Analysis metadata
-        analysis_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S EST")
+        # Analysis metadata - use actual generation time from when data was fetched
+        analysis_time = analysis_data.get('analyzed_at_display', 'Timestamp unavailable')
         st.markdown(f"**Analysis Generated:** {analysis_time}")
+        
+        # Show data freshness for market data
+        if analysis_data.get('hist_data') is not None and not analysis_data['hist_data'].empty:
+            last_quote_date = analysis_data['hist_data'].index[-1].strftime("%Y-%m-%d")
+            st.markdown(f"**Last Market Data:** {last_quote_date}")
         
         # Stock data sources
         st.markdown("---")
@@ -294,7 +306,24 @@ def display_analysis_results(ticker, analysis_data):
         st.markdown("**Indicators:** SMA-20, SMA-50, SMA-200, RSI, Put/Call Ratio")
         
         st.markdown("---")
-        st.info("💡 All stock data is pulled in real-time from Yahoo Finance. AI analysis incorporates web search for recent news and market developments. Financial statements reflect the most recent quarterly/annual reports available.")
+        st.markdown("### ℹ️ Data Accuracy & Verification")
+        st.info(f"""
+**Market Data Accuracy:**
+- All stock quotes, financial statements, and options data are pulled directly from Yahoo Finance API
+- Historical price data covers 1 year through {analysis_data.get('hist_data').index[-1].strftime("%Y-%m-%d") if analysis_data.get('hist_data') is not None and not analysis_data['hist_data'].empty else 'latest available date'}
+- Financial statements reflect the most recent quarterly/annual filings available in Yahoo Finance database
+
+**AI Analysis Sources:**
+- AI model performs real-time web search for recent news, earnings reports, and analyst updates
+- Analysis incorporates breaking developments, management commentary, and industry trends
+- While specific URLs are not displayed, the model searches multiple financial news sources and analyst reports
+
+**How to Verify:**
+1. Cross-check stock prices and financial metrics with your broker or Yahoo Finance directly
+2. Review financial statement dates above to ensure recency
+3. Confirm recent news mentions by searching the ticker on financial news sites
+4. For critical investment decisions, verify AI insights with primary sources
+        """)
     
     if analysis_data['gpt_analysis']:
         gpt = analysis_data['gpt_analysis']
