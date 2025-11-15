@@ -12,6 +12,23 @@ Preferred communication style: Simple, everyday language.
 Report format preference: Professional equity research style with structured tables and clear sections
 Analysis focus: Comprehensive fundamental and technical analysis with actionable investment recommendations
 
+## Recent Updates (November 15, 2025)
+
+**Text Formatting Fix:**
+- Fixed LaTeX/math rendering artifacts by switching from `st.markdown()` to `st.text()` for Executive Summary and Technical Landscape sections
+- Added `strip_latex_delimiters()` function to remove $, \(, \), \[, \] characters from all GPT-generated content
+- Applied sanitization to all tables (Quick Facts, Financial Health, Catalysts, Risks) to prevent rendering issues
+
+**Data Provenance & Timestamps:**
+- Added proper timestamp capture at analysis start using UTC timezone (fixes cached report timestamp issues)
+- Added "Data Sources & Timestamps" expandable section showing:
+  - Analysis generation timestamp (UTC format)
+  - Last market data date
+  - Financial statement dates
+  - Data source attribution (Yahoo Finance, GPT-4o Search Preview)
+  - Verification guidance for users
+- Timestamps now correctly reflect when analysis was performed, not when it's displayed
+
 ## System Architecture
 
 ### Frontend Architecture

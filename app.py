@@ -238,6 +238,16 @@ def perform_analysis(ticker, data_fetcher):
         'analyzed_at_display': analysis_timestamp_display
     }
 
+def strip_latex_delimiters(text):
+    """Remove LaTeX/math delimiters that cause Streamlit rendering issues"""
+    if not isinstance(text, str):
+        return text
+    # Remove common LaTeX delimiters
+    text = text.replace('$', '')
+    text = text.replace('\\(', '').replace('\\)', '')
+    text = text.replace('\\[', '').replace('\\]', '')
+    return text
+
 def display_analysis_results(ticker, analysis_data):
     """Display all analysis results in organized sections"""
     
@@ -332,26 +342,33 @@ def display_analysis_results(ticker, analysis_data):
         st.markdown("### Executive Summary")
         # Use st.write instead of st.markdown to avoid formatting issues
         exec_summary = gpt.get('executive_summary', 'Analysis unavailable')
-        st.write(exec_summary)
+        # Strip any LaTeX delimiters that might cause rendering issues
+        if isinstance(exec_summary, str):
+            # Remove common LaTeX delimiters
+            exec_summary = exec_summary.replace('$', '')
+            exec_summary = exec_summary.replace('\\(', '').replace('\\)', '')
+            exec_summary = exec_summary.replace('\\[', '').replace('\\]', '')
+        st.text(exec_summary)  # Use st.text for plain text rendering, no markdown/LaTeX
         st.markdown("---")
         
         # Quick Facts Table
         st.markdown("### 1. Quick Facts")
         quick_facts = gpt.get('quick_facts', {})
         
+        # Strip LaTeX delimiters from all values to prevent rendering issues
         quick_facts_data = {
             "Item": ["Debt-to-Equity", "Debt-to-Assets", "Net Debt", "Total Assets", "Total Equity", 
                      "Cash Position", "Technical Trend", "Options Sentiment", "Valuation"],
             "Value": [
-                quick_facts.get('debt_to_equity', 'N/A'),
-                quick_facts.get('debt_to_assets', 'N/A'),
-                quick_facts.get('net_debt', 'N/A'),
-                quick_facts.get('total_assets', 'N/A'),
-                quick_facts.get('total_equity', 'N/A'),
-                quick_facts.get('cash_position', 'N/A'),
-                quick_facts.get('technical_trend', 'N/A'),
-                quick_facts.get('options_sentiment', 'N/A'),
-                quick_facts.get('valuation_metrics', 'N/A')
+                strip_latex_delimiters(quick_facts.get('debt_to_equity', 'N/A')),
+                strip_latex_delimiters(quick_facts.get('debt_to_assets', 'N/A')),
+                strip_latex_delimiters(quick_facts.get('net_debt', 'N/A')),
+                strip_latex_delimiters(quick_facts.get('total_assets', 'N/A')),
+                strip_latex_delimiters(quick_facts.get('total_equity', 'N/A')),
+                strip_latex_delimiters(quick_facts.get('cash_position', 'N/A')),
+                strip_latex_delimiters(quick_facts.get('technical_trend', 'N/A')),
+                strip_latex_delimiters(quick_facts.get('options_sentiment', 'N/A')),
+                strip_latex_delimiters(quick_facts.get('valuation_metrics', 'N/A'))
             ]
         }
         st.table(pd.DataFrame(quick_facts_data))
@@ -372,18 +389,23 @@ def display_analysis_results(ticker, analysis_data):
                 if category in fin_health:
                     cat_data = fin_health[category]
                     fin_health_data["Metric"].append(category.replace('_', ' ').title())
-                    fin_health_data["Current"].append(cat_data.get('metric', 'N/A'))
-                    fin_health_data["Trend"].append(cat_data.get('trend', 'N/A'))
-                    fin_health_data["Interpretation"].append(cat_data.get('interpretation', 'N/A'))
+                    fin_health_data["Current"].append(strip_latex_delimiters(cat_data.get('metric', 'N/A')))
+                    fin_health_data["Trend"].append(strip_latex_delimiters(cat_data.get('trend', 'N/A')))
+                    fin_health_data["Interpretation"].append(strip_latex_delimiters(cat_data.get('interpretation', 'N/A')))
             
             if fin_health_data["Metric"]:
                 st.table(pd.DataFrame(fin_health_data))
         
         # Technical & Options Landscape
         st.markdown("### 3. Technical & Options Landscape")
-        # Use st.write to avoid markdown formatting issues with special characters
+        # Use st.text for plain text rendering without markdown/LaTeX
         technical_landscape = gpt.get('technical_options_landscape', 'Analysis unavailable')
-        st.write(technical_landscape)
+        if isinstance(technical_landscape, str):
+            # Remove common LaTeX delimiters
+            technical_landscape = technical_landscape.replace('$', '')
+            technical_landscape = technical_landscape.replace('\\(', '').replace('\\)', '')
+            technical_landscape = technical_landscape.replace('\\[', '').replace('\\]', '')
+        st.text(technical_landscape)
         
         # Catalysts & Potential Upside
         st.markdown("### 4. Catalysts & Potential Upside")
@@ -397,9 +419,9 @@ def display_analysis_results(ticker, analysis_data):
             }
             
             for catalyst in catalysts:
-                catalysts_data["Catalyst"].append(catalyst.get('catalyst', 'N/A'))
-                catalysts_data["Why It Matters"].append(catalyst.get('why_matters', 'N/A'))
-                catalysts_data["Timing"].append(catalyst.get('timing', 'N/A'))
+                catalysts_data["Catalyst"].append(strip_latex_delimiters(catalyst.get('catalyst', 'N/A')))
+                catalysts_data["Why It Matters"].append(strip_latex_delimiters(catalyst.get('why_matters', 'N/A')))
+                catalysts_data["Timing"].append(strip_latex_delimiters(catalyst.get('timing', 'N/A')))
             
             st.table(pd.DataFrame(catalysts_data))
         
@@ -415,9 +437,9 @@ def display_analysis_results(ticker, analysis_data):
             }
             
             for risk in risks:
-                risks_data["Risk"].append(risk.get('risk', 'N/A'))
-                risks_data["Impact"].append(risk.get('impact', 'N/A'))
-                risks_data["Mitigation"].append(risk.get('mitigation', 'N/A'))
+                risks_data["Risk"].append(strip_latex_delimiters(risk.get('risk', 'N/A')))
+                risks_data["Impact"].append(strip_latex_delimiters(risk.get('impact', 'N/A')))
+                risks_data["Mitigation"].append(strip_latex_delimiters(risk.get('mitigation', 'N/A')))
             
             st.table(pd.DataFrame(risks_data))
         
@@ -438,14 +460,14 @@ def display_analysis_results(ticker, analysis_data):
             else:
                 st.info(f"**Rating: {rating}**")
             
-            st.markdown(f"**Why?** {recommendation.get('rationale', 'N/A')}")
+            st.markdown(f"**Why?** {strip_latex_delimiters(recommendation.get('rationale', 'N/A'))}")
             
             st.markdown("**What to Watch:**")
             watch_items = recommendation.get('watch_items', [])
             for item in watch_items:
-                st.markdown(f"- {item}")
+                st.markdown(f"- {strip_latex_delimiters(item)}")
             
-            st.markdown(f"**Potential Action:** {recommendation.get('potential_action', 'N/A')}")
+            st.markdown(f"**Potential Action:** {strip_latex_delimiters(recommendation.get('potential_action', 'N/A'))}")
         
         # Bottom Line
         st.markdown("---")
