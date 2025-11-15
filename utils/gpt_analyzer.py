@@ -3,11 +3,11 @@ import os
 from openai import OpenAI
 
 class GPTAnalyzer:
-    """Handles GPT-4o analysis for stock and options insights"""
+    """Handles GPT-4o Search Preview analysis for stock and options insights with real-time web search"""
     
     def __init__(self):
         self.client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
-        self.model = "gpt-4o"
+        self.model = "gpt-4o-search-preview"
     
     def generate_comprehensive_analysis(self, ticker, stock_info, financial_data, options_data, key_metrics):
         """Generate comprehensive GPT-4o powered analysis in professional format"""
@@ -20,12 +20,16 @@ class GPTAnalyzer:
             analysis_prompt = f"""
             Analyze the following stock and options data for {ticker} and provide a comprehensive equity research report.
             
-            IMPORTANT: Use the ACTUAL data provided below. Do NOT make up values or use generic placeholders.
+            IMPORTANT: 
+            1. Use the ACTUAL data provided below. Do NOT make up values or use generic placeholders.
+            2. Search the web for recent news, earnings reports, analyst upgrades/downgrades, and market developments about {ticker} to enhance your analysis.
+            3. Include recent market context and news events in the catalysts and risks sections.
+            4. Reference specific recent news in your executive summary and recommendation if relevant.
             
             Data Summary:
             {data_summary}
             
-            Please provide analysis in the following JSON format using the ACTUAL metrics provided above:
+            Please provide analysis in the following JSON format using the ACTUAL metrics provided above AND recent web search results:
             {{
                 "executive_summary": "2-3 sentence summary of the overall investment thesis and current trend",
                 "quick_facts": {{
@@ -47,14 +51,14 @@ class GPTAnalyzer:
                 }},
                 "technical_options_landscape": "3-4 sentences covering SMA crossovers, RSI levels, and options activity (PCR, IV) if available",
                 "catalysts": [
-                    {{"catalyst": "Catalyst name", "why_matters": "Brief explanation", "timing": "Expected timeframe"}},
-                    {{"catalyst": "Catalyst name", "why_matters": "Brief explanation", "timing": "Expected timeframe"}},
-                    {{"catalyst": "Catalyst name", "why_matters": "Brief explanation", "timing": "Expected timeframe"}}
+                    {{"catalyst": "Catalyst name (include recent news if relevant)", "why_matters": "Brief explanation", "timing": "Expected timeframe or 'Recent development'"}},
+                    {{"catalyst": "Catalyst name (include recent news if relevant)", "why_matters": "Brief explanation", "timing": "Expected timeframe or 'Recent development'"}},
+                    {{"catalyst": "Catalyst name (include recent news if relevant)", "why_matters": "Brief explanation", "timing": "Expected timeframe or 'Recent development'"}}
                 ],
                 "risks": [
-                    {{"risk": "Risk name", "impact": "Potential impact", "mitigation": "How to manage this risk"}},
-                    {{"risk": "Risk name", "impact": "Potential impact", "mitigation": "How to manage this risk"}},
-                    {{"risk": "Risk name", "impact": "Potential impact", "mitigation": "How to manage this risk"}}
+                    {{"risk": "Risk name (include recent concerns if found in news)", "impact": "Potential impact", "mitigation": "How to manage this risk"}},
+                    {{"risk": "Risk name (include recent concerns if found in news)", "impact": "Potential impact", "mitigation": "How to manage this risk"}},
+                    {{"risk": "Risk name (include recent concerns if found in news)", "impact": "Potential impact", "mitigation": "How to manage this risk"}}
                 ],
                 "recommendation": {{
                     "rating": "Buy / Hold / Neutral / Avoid",
@@ -76,14 +80,25 @@ class GPTAnalyzer:
             response = self.client.chat.completions.create(
                 model=self.model,
                 messages=[
-                    {"role": "system", "content": "You are a professional equity research analyst creating institutional-quality stock reports. Provide specific, data-driven analysis with clear structure. Acknowledge limitations when data is missing."},
+                    {"role": "system", "content": "You are a professional equity research analyst creating institutional-quality stock reports. Use web search to find recent news, earnings reports, and market developments. Provide specific, data-driven analysis with clear structure and recent market context. Acknowledge limitations when data is missing. IMPORTANT: Your response MUST be valid JSON only, with no additional text before or after the JSON object."},
                     {"role": "user", "content": analysis_prompt}
                 ],
-                response_format={"type": "json_object"},
+                web_search_options={
+                    "search_context_size": "high"
+                },
                 max_completion_tokens=4096
             )
             
-            analysis_result = json.loads(response.choices[0].message.content)
+            # Parse JSON from response (search-enabled models don't support response_format)
+            response_text = response.choices[0].message.content
+            
+            # Extract JSON from response if it's wrapped in markdown code blocks
+            if response_text.strip().startswith("```"):
+                # Remove markdown code blocks
+                response_text = response_text.strip()
+                response_text = response_text.replace("```json", "").replace("```", "").strip()
+            
+            analysis_result = json.loads(response_text)
             return analysis_result
             
         except Exception as e:

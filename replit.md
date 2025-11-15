@@ -31,7 +31,7 @@ Analysis focus: Comprehensive fundamental and technical analysis with actionable
   - Put/Call Ratio (PCR) by volume with sentiment interpretation
   - Greeks computation (delta, gamma, theta, vega, rho)
   - Option contract ranking by volume/open interest
-- **AI Analysis**: `GPTAnalyzer` class interfaces with OpenAI's GPT-4o API to generate professional equity research reports with:
+- **AI Analysis**: `GPTAnalyzer` class interfaces with OpenAI's GPT-4o Search Preview API to generate professional equity research reports with real-time web search for recent news and market developments. Features include:
   - **Executive Summary**: 2-3 sentence overview of investment thesis and current trend
   - **Quick Facts Table**: Key metrics including debt ratios, cash position, technical trends, options sentiment, and valuation
   - **Financial Health Snapshot**: Structured analysis of leverage, liquidity, profitability, and cash flow with current values, trends, and interpretations
