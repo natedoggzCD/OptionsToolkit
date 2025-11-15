@@ -243,12 +243,67 @@ def display_analysis_results(ticker, analysis_data):
     # Professional Equity Research Report Header
     st.markdown(f"## 📊 {ticker} – Equity Research Summary")
     
+    # Data Sources & Timestamps Section
+    with st.expander("📅 Data Sources & Timestamps", expanded=False):
+        st.markdown("### Data Provenance")
+        
+        # Analysis metadata
+        analysis_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S EST")
+        st.markdown(f"**Analysis Generated:** {analysis_time}")
+        
+        # Stock data sources
+        st.markdown("---")
+        st.markdown("### Data Sources")
+        
+        col1, col2 = st.columns(2)
+        with col1:
+            st.markdown("**📊 Market Data Source:**")
+            st.markdown("- Provider: Yahoo Finance (yfinance API)")
+            st.markdown("- Real-time stock quotes")
+            st.markdown("- Historical price data (1 year)")
+            st.markdown("- Options chain data (all expirations)")
+            
+        with col2:
+            st.markdown("**📰 News & Analysis:**")
+            st.markdown("- AI Model: GPT-4o Search Preview")
+            st.markdown("- Web search: Real-time news & reports")
+            st.markdown("- Analyst updates & earnings reports")
+            st.markdown("- Industry developments")
+        
+        # Financial statement dates
+        if analysis_data.get('financial_data'):
+            st.markdown("---")
+            st.markdown("### Financial Statement Dates")
+            
+            fin_data = analysis_data['financial_data']
+            if not fin_data['income_stmt'].empty:
+                latest_income = str(fin_data['income_stmt'].index[0])[:10]
+                st.markdown(f"**Latest Income Statement:** {latest_income}")
+            if not fin_data['balance_sheet'].empty:
+                latest_bs = str(fin_data['balance_sheet'].index[0])[:10]
+                st.markdown(f"**Latest Balance Sheet:** {latest_bs}")
+            if not fin_data['cash_flow'].empty:
+                latest_cf = str(fin_data['cash_flow'].index[0])[:10]
+                st.markdown(f"**Latest Cash Flow:** {latest_cf}")
+        
+        # Technical metrics calculation date
+        st.markdown("---")
+        st.markdown("### Technical Analysis")
+        st.markdown(f"**Calculated:** {analysis_time}")
+        st.markdown("**Based on:** 1-year historical price data")
+        st.markdown("**Indicators:** SMA-20, SMA-50, SMA-200, RSI, Put/Call Ratio")
+        
+        st.markdown("---")
+        st.info("💡 All stock data is pulled in real-time from Yahoo Finance. AI analysis incorporates web search for recent news and market developments. Financial statements reflect the most recent quarterly/annual reports available.")
+    
     if analysis_data['gpt_analysis']:
         gpt = analysis_data['gpt_analysis']
         
         # Executive Summary
         st.markdown("### Executive Summary")
-        st.markdown(gpt.get('executive_summary', 'Analysis unavailable'))
+        # Use st.write instead of st.markdown to avoid formatting issues
+        exec_summary = gpt.get('executive_summary', 'Analysis unavailable')
+        st.write(exec_summary)
         st.markdown("---")
         
         # Quick Facts Table
@@ -297,7 +352,9 @@ def display_analysis_results(ticker, analysis_data):
         
         # Technical & Options Landscape
         st.markdown("### 3. Technical & Options Landscape")
-        st.markdown(gpt.get('technical_options_landscape', 'Analysis unavailable'))
+        # Use st.write to avoid markdown formatting issues with special characters
+        technical_landscape = gpt.get('technical_options_landscape', 'Analysis unavailable')
+        st.write(technical_landscape)
         
         # Catalysts & Potential Upside
         st.markdown("### 4. Catalysts & Potential Upside")
