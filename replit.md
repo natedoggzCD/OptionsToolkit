@@ -31,12 +31,12 @@ Analysis focus: Comprehensive fundamental and technical analysis with actionable
   - Put/Call Ratio (PCR) by volume with sentiment interpretation
   - Greeks computation (delta, gamma, theta, vega, rho)
   - Option contract ranking by volume/open interest
-- **AI Analysis**: `GPTAnalyzer` class interfaces with OpenAI's GPT-4.1 API (with web_search_preview tool) to generate comprehensive, institutional-grade equity research reports with real-time web search for recent news and market developments. The upgraded model provides:
+- **AI Analysis**: `GPTAnalyzer` class interfaces with OpenAI's GPT-4o Search Preview API to generate comprehensive, institutional-grade equity research reports with real-time web search for recent news and market developments. The upgraded system provides:
   - **Enhanced Analysis Depth**: 8000 token output limit for detailed reports (doubled from previous 4000)
-  - **Real-time Market Intelligence**: Web search for recent earnings, analyst updates, news, and industry trends
-  - **1M Token Context**: Can process extensive historical data and financial statements
-  - **Superior Reasoning**: 21% better analysis quality compared to GPT-4o
-  - **Cost Efficiency**: 20% cheaper per analysis while delivering higher quality
+  - **Real-time Market Intelligence**: Web search with "high" context for recent earnings, analyst updates, breaking news, and industry trends
+  - **Institutional-Quality Prompts**: Senior analyst persona with comprehensive analysis requirements
+  - **Detailed Structure**: 4+ catalysts, 4+ risks, comprehensive technical analysis, and thorough rationales
+  - **Actionable Insights**: Specific price levels, position sizing, and timing recommendations
   
   Report features include:
   - **Executive Summary**: 2-3 sentence overview of investment thesis and current trend

@@ -3,11 +3,11 @@ import os
 from openai import OpenAI
 
 class GPTAnalyzer:
-    """Handles GPT-4.1 analysis for stock and options insights with real-time web search"""
+    """Handles GPT-4o Search Preview analysis for stock and options insights with real-time web search and enhanced detail"""
     
     def __init__(self):
         self.client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
-        self.model = "gpt-4.1"
+        self.model = "gpt-4o-search-preview"
     
     def generate_comprehensive_analysis(self, ticker, stock_info, financial_data, options_data, key_metrics):
         """Generate comprehensive GPT-4o powered analysis in professional format"""
@@ -101,7 +101,9 @@ Provide DETAILED, COMPREHENSIVE analysis with:
 IMPORTANT: Your response MUST be valid JSON only, with no additional text before or after the JSON object."""},
                     {"role": "user", "content": analysis_prompt}
                 ],
-                tools=[{"type": "web_search_preview"}],
+                web_search_options={
+                    "search_context_size": "high"
+                },
                 max_completion_tokens=8000
             )
             
