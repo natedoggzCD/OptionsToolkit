@@ -3,11 +3,11 @@ import os
 from openai import OpenAI
 
 class GPTAnalyzer:
-    """Handles GPT-4o Search Preview analysis for stock and options insights with real-time web search"""
+    """Handles GPT-4.1 analysis for stock and options insights with real-time web search"""
     
     def __init__(self):
         self.client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
-        self.model = "gpt-4o-search-preview"
+        self.model = "gpt-4.1"
     
     def generate_comprehensive_analysis(self, ticker, stock_info, financial_data, options_data, key_metrics):
         """Generate comprehensive GPT-4o powered analysis in professional format"""
@@ -31,7 +31,7 @@ class GPTAnalyzer:
             
             Please provide analysis in the following JSON format using the ACTUAL metrics provided above AND recent web search results:
             {{
-                "executive_summary": "2-3 sentence summary of the overall investment thesis and current trend",
+                "executive_summary": "4-5 detailed sentences covering: (1) current stock performance and key technicals, (2) recent news/catalysts, (3) financial health assessment, (4) overall investment thesis with specific reasons",
                 "quick_facts": {{
                     "debt_to_equity": "Value and brief comment",
                     "debt_to_assets": "Value and brief comment",
@@ -49,24 +49,26 @@ class GPTAnalyzer:
                     "profitability": {{"metric": "Margin metrics if available", "trend": "QoQ/YoY or 'N/A'", "interpretation": "Brief assessment"}},
                     "cash_flow": {{"metric": "OCF/FCF if available", "trend": "QoQ/YoY or 'N/A'", "interpretation": "Brief assessment"}}
                 }},
-                "technical_options_landscape": "3-4 sentences covering SMA crossovers, RSI levels, and options activity (PCR, IV) if available",
+                "technical_options_landscape": "Comprehensive 5-6 sentence paragraph analyzing: (1) SMA trend analysis with specific crossover patterns, (2) RSI levels and momentum interpretation, (3) Options activity analysis including PCR interpretation and IV levels, (4) Volume trends and price action, (5) Key support/resistance levels based on technical data",
                 "catalysts": [
-                    {{"catalyst": "Catalyst name (include recent news if relevant)", "why_matters": "Brief explanation", "timing": "Expected timeframe or 'Recent development'"}},
-                    {{"catalyst": "Catalyst name (include recent news if relevant)", "why_matters": "Brief explanation", "timing": "Expected timeframe or 'Recent development'"}},
-                    {{"catalyst": "Catalyst name (include recent news if relevant)", "why_matters": "Brief explanation", "timing": "Expected timeframe or 'Recent development'"}}
+                    {{"catalyst": "Specific catalyst from recent news or upcoming event", "why_matters": "Detailed 2-3 sentence explanation of potential impact on stock price and business fundamentals", "timing": "Specific date/quarter or 'Recent development with details'"}},
+                    {{"catalyst": "Specific catalyst from recent news or upcoming event", "why_matters": "Detailed 2-3 sentence explanation of potential impact on stock price and business fundamentals", "timing": "Specific date/quarter or 'Recent development with details'"}},
+                    {{"catalyst": "Specific catalyst from recent news or upcoming event", "why_matters": "Detailed 2-3 sentence explanation of potential impact on stock price and business fundamentals", "timing": "Specific date/quarter or 'Recent development with details'"}},
+                    {{"catalyst": "Specific catalyst from recent news or upcoming event", "why_matters": "Detailed 2-3 sentence explanation of potential impact on stock price and business fundamentals", "timing": "Specific date/quarter or 'Recent development with details'"}}
                 ],
                 "risks": [
-                    {{"risk": "Risk name (include recent concerns if found in news)", "impact": "Potential impact", "mitigation": "How to manage this risk"}},
-                    {{"risk": "Risk name (include recent concerns if found in news)", "impact": "Potential impact", "mitigation": "How to manage this risk"}},
-                    {{"risk": "Risk name (include recent concerns if found in news)", "impact": "Potential impact", "mitigation": "How to manage this risk"}}
+                    {{"risk": "Specific risk from recent news or fundamental analysis", "impact": "Detailed 2-3 sentence assessment of potential negative impact on stock performance, with quantitative estimates if possible", "mitigation": "Specific actionable strategies to manage or hedge this risk"}},
+                    {{"risk": "Specific risk from recent news or fundamental analysis", "impact": "Detailed 2-3 sentence assessment of potential negative impact on stock performance, with quantitative estimates if possible", "mitigation": "Specific actionable strategies to manage or hedge this risk"}},
+                    {{"risk": "Specific risk from recent news or fundamental analysis", "impact": "Detailed 2-3 sentence assessment of potential negative impact on stock performance, with quantitative estimates if possible", "mitigation": "Specific actionable strategies to manage or hedge this risk"}},
+                    {{"risk": "Specific risk from recent news or fundamental analysis", "impact": "Detailed 2-3 sentence assessment of potential negative impact on stock performance, with quantitative estimates if possible", "mitigation": "Specific actionable strategies to manage or hedge this risk"}}
                 ],
                 "recommendation": {{
                     "rating": "Buy / Hold / Neutral / Avoid",
-                    "rationale": "2-3 sentences explaining the rating based on technicals, fundamentals, and risk/reward",
-                    "watch_items": ["Item 1", "Item 2", "Item 3"],
-                    "potential_action": "Specific action steps (e.g., 'Buy on dip below $X', 'Hold and monitor earnings', 'Avoid until profitability improves')"
+                    "rationale": "4-5 detailed sentences explaining the rating by synthesizing: (1) technical setup and momentum, (2) fundamental strength and recent developments, (3) risk/reward assessment with specific price levels, (4) comparison to sector/market, (5) final conviction statement",
+                    "watch_items": ["Specific metric or event to monitor with details", "Specific metric or event to monitor with details", "Specific metric or event to monitor with details", "Specific metric or event to monitor with details"],
+                    "potential_action": "Detailed action steps with specific entry/exit prices, position sizing guidance, and timeframe (e.g., 'Initiate 2-3% position on pullback to $X-$Y support zone, add on breakout above $Z', 'Hold current position through Q4 earnings, trim 25% if guidance disappoints')"
                 }},
-                "bottom_line": "1-2 sentence final takeaway summarizing the investment opportunity or risk"
+                "bottom_line": "Comprehensive 2-3 sentence final takeaway that synthesizes the entire analysis into a clear investment thesis, including key conviction points and critical watch items"
             }}
             
             Focus on:
@@ -80,22 +82,39 @@ class GPTAnalyzer:
             response = self.client.chat.completions.create(
                 model=self.model,
                 messages=[
-                    {"role": "system", "content": "You are a professional equity research analyst creating institutional-quality stock reports. Use web search to find recent news, earnings reports, and market developments. Provide specific, data-driven analysis with clear structure and recent market context. Acknowledge limitations when data is missing. IMPORTANT: Your response MUST be valid JSON only, with no additional text before or after the JSON object."},
+                    {"role": "system", "content": """You are a senior equity research analyst at a top-tier investment bank creating comprehensive, institutional-quality stock reports. 
+                    
+Use web search to find:
+- Recent earnings reports and guidance
+- Latest analyst upgrades/downgrades with price targets
+- Breaking news and market-moving events
+- Industry trends and competitive developments
+- Recent management commentary and strategic initiatives
+
+Provide DETAILED, COMPREHENSIVE analysis with:
+- Specific numbers, percentages, and metrics
+- Clear explanations of trends and their implications
+- Multiple catalysts and risks with thorough rationale
+- Actionable insights for investment decisions
+- Professional language matching institutional research quality
+
+IMPORTANT: Your response MUST be valid JSON only, with no additional text before or after the JSON object."""},
                     {"role": "user", "content": analysis_prompt}
                 ],
-                web_search_options={
-                    "search_context_size": "high"
-                },
-                max_completion_tokens=4096
+                tools=[{"type": "web_search_preview"}],
+                max_completion_tokens=8000
             )
             
-            # Parse JSON from response (search-enabled models don't support response_format)
+            # Parse JSON from response
             response_text = response.choices[0].message.content
             
+            if response_text is None:
+                raise ValueError("Empty response from API")
+            
             # Extract JSON from response if it's wrapped in markdown code blocks
-            if response_text.strip().startswith("```"):
+            response_text = response_text.strip()
+            if response_text.startswith("```"):
                 # Remove markdown code blocks
-                response_text = response_text.strip()
                 response_text = response_text.replace("```json", "").replace("```", "").strip()
             
             analysis_result = json.loads(response_text)
